@@ -1,0 +1,80 @@
+# FXHub
+
+A low-latency guitar effects app for macOS. Plug in a USB audio interface, open the app, play. No drivers, no plugins, no downloads: it talks to Core Audio directly.
+
+## Features
+
+- **Low latency**: Core Audio AUHAL with buffers down to 32 frames (about 7 ms round trip on an Apple Silicon MacBook Air).
+- **Auto device pick**: uses the USB interface for input, and EarPods or the Mac speakers for output. Picks you make by hand are remembered.
+- **Pedalboard**: add, remove, reorder, and switch pedals on or off.
+  - Envelope Wah, Germanium Fuzz, Green Screamer, Overdrive, Vibe
+  - Rotary Speaker, Feedback, Delay, Spring Reverb, Hall Reverb, Noise Gate, Volume
+- **Amp and cab**: Blackface or Plexi amp voice, into a 4x10 or 4x12 cabinet.
+- **Templates**: SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
+- **Tuner**: a chromatic tuner that mutes the output while you tune.
+- **Recording**: saves the processed sound to `.m4a` (AAC) in `~/Music/FXHub`.
+- **Session restore**: reopens with the same board, knobs, volume and devices you had when you quit.
+
+## Requirements
+
+- macOS 15 or later.
+- Swift 6 via Xcode or the Command Line Tools. To install the tools, run `xcode-select --install`.
+
+## Build and run
+
+```bash
+./build.sh
+open FXHub.app
+```
+
+`build.sh` makes a release build and wraps it in a signed `FXHub.app`. The first launch asks for microphone access, which the app needs to read your interface input. Because the app is signed locally rather than with a developer certificate, macOS asks again after each rebuild.
+
+To quit from the terminal and still save your session:
+
+```bash
+osascript -e 'quit app "FXHub"'
+```
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| Space | Start or stop audio |
+| T | Tuner |
+| R | Record or stop recording |
+| ⌘S | Save template |
+| ⇧⌘S | Save as new template |
+
+## Tests
+
+```bash
+./test.sh
+```
+
+This runs the swift-testing suite: DSP behaviour of each pedal, the tuner, the recorder, devices, templates and sessions. The script adds the Command Line Tools framework path, so it works without Xcode.
+
+## Headless mode
+
+Runs the engine without a window and logs latency and CPU stats. Useful for checking performance.
+
+```bash
+.build/release/FXHub --list
+.build/release/FXHub --headless 10 --buffer 32 --preset srv --all-on
+```
+
+`--list` prints each audio device's ID. Use those IDs with `--in` and `--out`.
+
+## Files
+
+| What | Where |
+| --- | --- |
+| Log | `~/Library/Logs/FXHub.log` |
+| Your templates | `~/Library/Application Support/FXHub/presets.json` |
+| Last session | `~/Library/Application Support/FXHub/session.json` |
+| Recordings | `~/Music/FXHub/` |
+
+## Layout
+
+- `Sources/FXCore`: the audio engine, devices, DSP, pedals, templates, recorder and session store.
+- `Sources/FXHub`: the SwiftUI app and headless entry point.
+- `Tests/FXCoreTests`: the tests.
