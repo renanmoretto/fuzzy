@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import CoreAudio
 import FXCore
 import Foundation
@@ -9,6 +10,7 @@ final class Meters: ObservableObject {
     @Published var output: Float = -120
     @Published var cpu: Double = 0
     @Published var problems = 0
+    @Published var recordSeconds: Double = 0
 }
 
 final class TunerModel: ObservableObject {
@@ -23,6 +25,12 @@ final class AppModel: ObservableObject {
     var chain: FXChain { engine.chain }
     let rig: Rig
     let store = PresetStore()
+    let sessionStore = SessionStore()
+    private var preferredInput: String?
+    private var preferredOutput: String?
+    private var autosave: AnyCancellable?
+    @Published var recorder: Recorder?
+    @Published var lastRecording: URL?
     let meters = Meters()
     let tunerModel = TunerModel()
     private let tuner = Tuner()
@@ -54,11 +62,43 @@ final class AppModel: ObservableObject {
     init() {
         rig = Rig(chain: engine.chain)
         presets = store.all
-        load(Templates.srv)
+        restoreSession()
         refreshDevices()
         pickBestDevices()
         AudioDevices.onDevicesChanged { [weak self] in self?.devicesChanged() }
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
+        autosave = objectWillChange
+            .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.saveSession() }
+    }
+
+    private func restoreSession() {
+        guard let s = sessionStore.load() else {
+            load(Templates.srv)
+            return
+        }
+        load(presets.first { $0.id == s.template.id } ?? s.template)
+        rig.load(s.board)
+        chain.master.db = s.masterDB
+        suppressRestart = true
+        bufferFrames = AppModel.bufferSizes.contains(s.bufferFrames) ? s.bufferFrames : 64
+        inputChannel = max(0, s.inputChannel)
+        suppressRestart = false
+        preferredInput = s.inputName
+        preferredOutput = s.outputName
+        Log.info("session restored template='\(current.name)' modified=\(isModified)")
+    }
+
+    func saveSession() {
+        sessionStore.save(Session(template: current, board: rig.snapshot(name: current.name, id: current.id),
+                                  masterDB: chain.master.db, bufferFrames: bufferFrames, inputChannel: inputChannel,
+                                  inputName: preferredInput, outputName: preferredOutput))
+    }
+
+    func shutdown() {
+        stopRecording()
+        saveSession()
+        stop()
     }
 
     func boot() {
@@ -99,9 +139,9 @@ final class AppModel: ObservableObject {
     private func pickBestDevices() {
         suppressRestart = true
         defer { suppressRestart = false }
-        inputID = DeviceDefaults.input(devices)?.id ?? AudioDevices.defaultInput()
-        outputID = DeviceDefaults.output(devices)?.id ?? AudioDevices.defaultOutput()
-        inputChannel = 0
+        inputID = DeviceDefaults.input(devices, preferred: preferredInput)?.id ?? AudioDevices.defaultInput()
+        outputID = DeviceDefaults.output(devices, preferred: preferredOutput)?.id ?? AudioDevices.defaultOutput()
+        if inputChannel >= inputChannelCount { inputChannel = 0 }
         Log.info("picked in=\(AudioDevices.name(inputID)) out=\(AudioDevices.name(outputID)) interface=\(inputIsInterface)")
     }
 
@@ -121,7 +161,11 @@ final class AppModel: ObservableObject {
 
     private func deviceChosen(_ role: String, _ old: AudioDeviceID, _ new: AudioDeviceID) {
         guard old != new else { return }
-        if !suppressRestart { Log.info("ui \(role) device -> \(AudioDevices.name(new))") }
+        if !suppressRestart {
+            let name = AudioDevices.name(new)
+            if role == "input" { preferredInput = name } else { preferredOutput = name }
+            Log.info("ui \(role) device -> \(name) (remembered)")
+        }
         if role == "input", !suppressRestart, inputChannel >= inputChannelCount {
             suppressRestart = true
             inputChannel = 0
@@ -140,6 +184,7 @@ final class AppModel: ObservableObject {
     }
 
     func start() {
+        stopRecording()
         do {
             try engine.start(EngineConfig(input: inputID, output: outputID, inputChannel: inputChannel, bufferFrames: bufferFrames))
             running = true
@@ -154,6 +199,7 @@ final class AppModel: ObservableObject {
     }
 
     func stop() {
+        stopRecording()
         engine.stop()
         running = false
         status = "Stopped"
@@ -164,6 +210,7 @@ final class AppModel: ObservableObject {
             if meters.input > -120 { meters.input = -120; meters.output = -120 }
             return
         }
+        if let r = recorder { meters.recordSeconds = r.seconds }
         let s = engine.stats
         meters.input = AudioEngine.db(s.inputPeak)
         meters.output = AudioEngine.db(s.outputPeak)
@@ -176,6 +223,55 @@ final class AppModel: ObservableObject {
             s.inputPeak = 0
             s.outputPeak = 0
         }
+    }
+
+    func toggleRecording() {
+        recorder == nil ? startRecording() : stopRecording()
+    }
+
+    func startRecording() {
+        guard running, recorder == nil else { return }
+        let url = Recorder.defaultURL(template: current.name)
+        do {
+            let r = try Recorder(url: url, sampleRate: engine.sampleRate, source: engine.recordTap)
+            engine.recordDrops = 0
+            r.start()
+            engine.recording = true
+            meters.recordSeconds = 0
+            recorder = r
+            Log.info("recording started \(url.lastPathComponent)")
+        } catch {
+            status = "Recording failed: \(error)"
+            Log.error(status)
+        }
+    }
+
+    func stopRecording() {
+        guard let r = recorder else { return }
+        engine.recording = false
+        let secs = r.stop()
+        recorder = nil
+        lastRecording = r.url
+        Log.info(String(format: "recording saved %@ seconds=%.1f drops=%d", r.url.path, secs, engine.recordDrops))
+    }
+
+    func revealLastRecording() {
+        guard let url = lastRecording else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        Log.info("reveal recording \(url.lastPathComponent)")
+    }
+
+    func renameCurrent(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !current.builtIn, !trimmed.isEmpty, trimmed != current.name else { return }
+        let old = current.name
+        var stored = store.user.first { $0.id == current.id } ?? current
+        stored.name = trimmed
+        store.save(stored)
+        current.name = trimmed
+        baseline.name = trimmed
+        presets = store.all
+        Log.info("template renamed '\(old)' -> '\(trimmed)'")
     }
 
     var isModified: Bool { rig.snapshot(name: current.name, id: current.id) != baseline }

@@ -457,48 +457,100 @@ struct SettingsPanel: View {
     }
 }
 
+enum NameSheet: String, Identifiable {
+    case saveAs, rename
+    var id: String { rawValue }
+}
+
 struct TemplateMenu: View {
     @ObservedObject var model: AppModel
-    @Binding var savingAs: Bool
+    let select: (Preset) -> Void
+    let save: () -> Void
+    let open: (NameSheet) -> Void
     @Binding var confirmDelete: Bool
 
     var body: some View {
         let modified = model.isModified
         Menu {
             Section("Templates") {
-                ForEach(model.presets.filter(\.builtIn)) { p in
-                    Button(p.name) { model.load(p) }
-                }
+                ForEach(model.presets.filter(\.builtIn)) { item($0) }
             }
             let mine = model.presets.filter { !$0.builtIn }
-            if !mine.isEmpty {
-                Section("My Templates") {
-                    ForEach(mine) { p in Button(p.name) { model.load(p) } }
+            Section("My Templates") {
+                if mine.isEmpty {
+                    Text("None yet. Tweak a template and press Save.")
+                } else {
+                    ForEach(mine) { item($0) }
                 }
             }
             Divider()
-            Button("Save") { model.saveCurrent() }.disabled(model.current.builtIn || !modified)
-            Button("Save As New…") { savingAs = true }
+            Button(model.current.builtIn ? "Save as My Template…  ⌘S" : "Save  ⌘S", action: save).disabled(!modified)
+            Button("Save As New…  ⇧⌘S") { open(.saveAs) }
+            Button("Rename…") { open(.rename) }.disabled(model.current.builtIn)
             Button("Revert Changes") { model.reloadCurrent() }.disabled(!modified)
             Button("Delete Template…") { confirmDelete = true }.disabled(model.current.builtIn)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "square.stack.3d.up.fill")
-                Text(model.current.name + (modified ? " •" : "")).fontWeight(.semibold)
+                Text(model.current.name).fontWeight(.semibold)
             }
         }
         .menuStyle(.button)
         .fixedSize()
         .help("Pick a template, or save the current board")
     }
+
+    @ViewBuilder
+    private func item(_ p: Preset) -> some View {
+        Button { select(p) } label: {
+            if p.id == model.current.id {
+                Label(p.name, systemImage: "checkmark")
+            } else {
+                Text(p.name)
+            }
+        }
+    }
+}
+
+struct RecordButton: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var meters: Meters
+
+    var body: some View {
+        let on = model.recorder != nil
+        HStack(spacing: 6) {
+            Button { model.toggleRecording() } label: {
+                Image(systemName: on ? "stop.circle.fill" : "record.circle")
+                    .font(.system(size: 18))
+                    .foregroundStyle(on ? Color.red : model.running ? Color.primary : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.running)
+            .keyboardShortcut("r", modifiers: [])
+            .help(model.running ? (on ? "Stop recording (R)" : "Record to ~/Music/FXHub (R)") : "Start audio to record")
+            .accessibilityLabel(on ? "Stop recording" : "Record")
+            if on {
+                Text(String(format: "%d:%02d", Int(meters.recordSeconds) / 60, Int(meters.recordSeconds) % 60))
+                    .font(.caption.monospacedDigit().bold()).foregroundStyle(.red)
+            } else if model.lastRecording != nil {
+                Button { model.revealLastRecording() } label: { Image(systemName: "folder") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Show last recording in Finder")
+                    .accessibilityLabel("Show last recording")
+            }
+        }
+    }
 }
 
 struct ContentView: View {
     @ObservedObject var model: AppModel
     @State private var showSettings = false
-    @State private var savingAs = false
+    @State private var nameSheet: NameSheet?
     @State private var confirmDelete = false
     @State private var newName = ""
+    @State private var pendingSwitch: Preset?
+    @State private var showUnsaved = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -514,14 +566,80 @@ struct ContentView: View {
         .frame(minWidth: 980, minHeight: 680)
         .background(Color(white: 0.11))
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $savingAs) { saveSheet }
+        .sheet(item: $nameSheet, onDismiss: { pendingSwitch = nil }) { nameSheetView($0) }
         .confirmationDialog("Delete \"\(model.current.name)\"?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { model.deleteCurrent() }
         }
+        .alert("Save changes to \"\(model.current.name)\"?", isPresented: $showUnsaved) {
+            Button(model.current.builtIn ? "Save as My Template…" : "Save") { saveThenSwitch() }
+            Button("Don't Save", role: .destructive) { switchNow() }
+            Button("Cancel", role: .cancel) { pendingSwitch = nil }
+        } message: {
+            Text("Your knob and pedal changes will be lost if you don't save them.")
+        }
+    }
+
+    private func select(_ p: Preset) {
+        guard model.isModified else {
+            model.load(p)
+            return
+        }
+        pendingSwitch = p
+        showUnsaved = true
+    }
+
+    private func switchNow() {
+        if let p = pendingSwitch { model.load(p) }
+        pendingSwitch = nil
+    }
+
+    private func saveThenSwitch() {
+        if model.current.builtIn {
+            nameSheet = .saveAs
+        } else {
+            model.saveCurrent()
+            switchNow()
+        }
+    }
+
+    private func saveTapped() {
+        guard model.isModified else { return }
+        if model.current.builtIn {
+            nameSheet = .saveAs
+        } else {
+            model.saveCurrent()
+        }
+    }
+
+    private var editedControls: some View {
+        HStack(spacing: 6) {
+            Text("Edited").font(.caption2.bold()).foregroundStyle(.orange)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Capsule().stroke(Color.orange.opacity(0.6)))
+            Button(model.current.builtIn ? "Save…" : "Save", action: saveTapped)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .help(model.current.builtIn ? "Save as your own template (⌘S)" : "Save changes (⌘S)")
+            Button { model.reloadCurrent() } label: { Image(systemName: "arrow.uturn.backward") }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Revert to saved")
+                .accessibilityLabel("Revert changes")
+        }
+    }
+
+    private var shortcuts: some View {
+        ZStack {
+            Button("", action: saveTapped).keyboardShortcut("s", modifiers: .command)
+            Button("") { nameSheet = .saveAs }.keyboardShortcut("s", modifiers: [.command, .shift])
+        }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
     }
 
     private var topBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Button { model.running ? model.stop() : model.start() } label: {
                 Image(systemName: "power")
                     .font(.system(size: 15, weight: .bold))
@@ -534,9 +652,14 @@ struct ContentView: View {
             .help(model.running ? "Stop audio (Space)" : "Start audio (Space)")
             .accessibilityLabel(model.running ? "Stop audio" : "Start audio")
 
-            TemplateMenu(model: model, savingAs: $savingAs, confirmDelete: $confirmDelete)
+            TemplateMenu(model: model, select: select, save: saveTapped, open: { nameSheet = $0 }, confirmDelete: $confirmDelete)
+                .background(shortcuts)
+
+            if model.isModified { editedControls }
 
             Spacer()
+
+            RecordButton(model: model, meters: model.meters)
 
             Toggle(isOn: $model.tuning) {
                 Label("Tuner", systemImage: "tuningfork")
@@ -550,7 +673,7 @@ struct ContentView: View {
                 Slider(value: Binding(get: { model.masterDB }, set: { model.masterDB = $0 }), in: -40...6) { editing in
                     if !editing { Log.info("master volume \(String(format: "%.1f", model.masterDB)) dB") }
                 }
-                .frame(width: 110)
+                .frame(width: 90)
                 .accessibilityLabel("Master volume")
                 Text(String(format: "%+.0f dB", model.masterDB)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 44)
             }
@@ -599,23 +722,40 @@ struct ContentView: View {
         }
     }
 
-    private var saveSheet: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Save as new template").font(.headline)
-            TextField("Name", text: $newName).textFieldStyle(.roundedBorder).frame(width: 280)
-                .onSubmit(save)
+    private func nameSheetView(_ kind: NameSheet) -> some View {
+        let valid = !newName.trimmingCharacters(in: .whitespaces).isEmpty
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(kind == .rename ? "Rename template" : "Save as new template").font(.headline)
+            if kind == .saveAs {
+                Text("Saves the board as it is now, under My Templates.").font(.caption).foregroundStyle(.secondary)
+            }
+            TextField("Name", text: $newName).textFieldStyle(.roundedBorder).frame(width: 300)
+                .onSubmit { if valid { commitName(kind) } }
             HStack {
                 Spacer()
-                Button("Cancel") { savingAs = false }.keyboardShortcut(.cancelAction)
-                Button("Save", action: save).keyboardShortcut(.defaultAction).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Cancel") { nameSheet = nil }.keyboardShortcut(.cancelAction)
+                Button(kind == .rename ? "Rename" : "Save") { commitName(kind) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!valid)
             }
         }
         .padding(20)
-        .onAppear { newName = model.current.builtIn ? "My \(model.current.name)" : model.current.name + " copy" }
+        .onAppear {
+            switch kind {
+            case .rename: newName = model.current.name
+            case .saveAs: newName = model.current.builtIn ? "My \(model.current.name)" : model.current.name + " copy"
+            }
+        }
     }
 
-    private func save() {
-        model.saveAs(newName)
-        savingAs = false
+    private func commitName(_ kind: NameSheet) {
+        switch kind {
+        case .rename: model.renameCurrent(newName)
+        case .saveAs: model.saveAs(newName)
+        }
+        let next = pendingSwitch
+        nameSheet = nil
+        if let next { model.load(next) }
+        pendingSwitch = nil
     }
 }
