@@ -394,20 +394,53 @@ struct TunerView: View {
     }
 }
 
+struct DeviceBar: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "guitars").foregroundStyle(model.inputIsInterface ? Color.green : Color.secondary)
+                .help(model.inputIsInterface ? "Audio interface connected" : "No audio interface")
+            Picker("Input", selection: $model.inputID) {
+                ForEach(model.inputDevices) { Text($0.name).tag($0.id) }
+            }
+            .labelsHidden()
+            .frame(width: 170)
+            .accessibilityLabel("Input device")
+            if model.inputChannelCount > 1 {
+                Picker("Channel", selection: $model.inputChannel) {
+                    ForEach(0..<model.inputChannelCount, id: \.self) { Text("Ch \($0 + 1)").tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 64)
+                .accessibilityLabel("Input channel")
+            }
+            Image(systemName: "arrow.right").foregroundStyle(.tertiary)
+            Image(systemName: "headphones").foregroundStyle(.secondary)
+            Picker("Output", selection: $model.outputID) {
+                ForEach(model.outputDevices) { Text($0.name).tag($0.id) }
+            }
+            .labelsHidden()
+            .frame(width: 170)
+            .accessibilityLabel("Output device")
+            Text(model.running ? model.status : "Audio stopped. Press Space or the power button.")
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                .padding(.leading, 6)
+            Spacer(minLength: 8)
+            HealthText(meters: model.meters)
+            if model.bypass { Text("BYPASSED").font(.caption.bold()).foregroundStyle(.orange) }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+}
+
 struct SettingsPanel: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
         Form {
-            Picker("Input", selection: $model.inputID) {
-                ForEach(model.inputDevices) { Text($0.name).tag($0.id) }
-            }
-            Picker("Input channel", selection: $model.inputChannel) {
-                ForEach(0..<model.inputChannelCount, id: \.self) { Text("\($0 + 1)").tag($0) }
-            }
-            Picker("Output", selection: $model.outputID) {
-                ForEach(model.outputDevices) { Text($0.name).tag($0.id) }
-            }
             Picker("Buffer", selection: $model.bufferFrames) {
                 ForEach(AppModel.bufferSizes, id: \.self) { Text("\($0) samples").tag($0) }
             }
@@ -471,6 +504,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             topBar
             Divider()
+            DeviceBar(model: model)
             if model.tuning {
                 TunerView(tuner: model.tunerModel, running: model.running)
             } else {
@@ -526,7 +560,7 @@ struct ContentView: View {
             Button { showSettings.toggle() } label: { Image(systemName: "gearshape.fill") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .help("Audio devices and buffer")
+                .help("Buffer, bypass and device rescan")
                 .accessibilityLabel("Audio settings")
                 .popover(isPresented: $showSettings, arrowEdge: .bottom) { SettingsPanel(model: model) }
         }
@@ -538,16 +572,6 @@ struct ContentView: View {
     private var board: some View {
         let slots = model.rig.slots
         return VStack(spacing: 0) {
-            HStack {
-                Text(model.running ? model.status : "Audio stopped. Press Space or the power button.")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                HealthText(meters: model.meters)
-                if model.bypass { Text("BYPASSED").font(.caption.bold()).foregroundStyle(.orange) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-
             ScrollView(.horizontal) {
                 HStack(spacing: 14) {
                     Image(systemName: "guitars").font(.title2).foregroundStyle(.tertiary)

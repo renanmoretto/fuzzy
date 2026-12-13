@@ -34,8 +34,8 @@ final class AppModel: ObservableObject {
     @Published var tuning = false { didSet { tuningChanged(oldValue) } }
 
     @Published var devices: [AudioDevice] = []
-    @Published var inputID: AudioDeviceID = 0 { didSet { configChanged(oldValue != inputID) } }
-    @Published var outputID: AudioDeviceID = 0 { didSet { configChanged(oldValue != outputID) } }
+    @Published var inputID: AudioDeviceID = 0 { didSet { deviceChosen("input", oldValue, inputID) } }
+    @Published var outputID: AudioDeviceID = 0 { didSet { deviceChosen("output", oldValue, outputID) } }
     @Published var inputChannel = 0 { didSet { configChanged(oldValue != inputChannel) } }
     @Published var bufferFrames = 64 { didSet { configChanged(oldValue != bufferFrames) } }
     @Published var running = false
@@ -49,6 +49,7 @@ final class AppModel: ObservableObject {
     var inputDevices: [AudioDevice] { devices.filter { $0.inputChannels > 0 } }
     var outputDevices: [AudioDevice] { devices.filter { $0.outputChannels > 0 } }
     var inputChannelCount: Int { devices.first { $0.id == inputID }?.inputChannels ?? 1 }
+    var inputIsInterface: Bool { devices.first { $0.id == inputID }?.isInterface ?? false }
 
     init() {
         rig = Rig(chain: engine.chain)
@@ -67,8 +68,8 @@ final class AppModel: ObservableObject {
                 self.status = "Microphone access denied. Enable FXHub in System Settings > Privacy & Security > Microphone."
                 return
             }
-            if self.inputID == self.outputID, self.inputID != 0 {
-                Log.info("interface detected at launch, auto-starting")
+            if self.inputIsInterface {
+                Log.info("interface detected, auto-starting")
                 self.start()
             } else {
                 self.status = "No audio interface found. Plug it in, or pick devices and press Start (watch out for speaker feedback)."
@@ -98,15 +99,10 @@ final class AppModel: ObservableObject {
     private func pickBestDevices() {
         suppressRestart = true
         defer { suppressRestart = false }
-        if let iface = devices.first(where: { $0.inputChannels > 0 && $0.outputChannels > 0 }) {
-            inputID = iface.id
-            outputID = iface.id
-        } else {
-            inputID = AudioDevices.defaultInput()
-            outputID = AudioDevices.defaultOutput()
-        }
+        inputID = DeviceDefaults.input(devices)?.id ?? AudioDevices.defaultInput()
+        outputID = DeviceDefaults.output(devices)?.id ?? AudioDevices.defaultOutput()
         inputChannel = 0
-        Log.info("picked in=\(AudioDevices.name(inputID)) out=\(AudioDevices.name(outputID))")
+        Log.info("picked in=\(AudioDevices.name(inputID)) out=\(AudioDevices.name(outputID)) interface=\(inputIsInterface)")
     }
 
     private func devicesChanged() {
@@ -121,6 +117,17 @@ final class AppModel: ObservableObject {
             pickBestDevices()
             boot()
         }
+    }
+
+    private func deviceChosen(_ role: String, _ old: AudioDeviceID, _ new: AudioDeviceID) {
+        guard old != new else { return }
+        if !suppressRestart { Log.info("ui \(role) device -> \(AudioDevices.name(new))") }
+        if role == "input", !suppressRestart, inputChannel >= inputChannelCount {
+            suppressRestart = true
+            inputChannel = 0
+            suppressRestart = false
+        }
+        configChanged(true)
     }
 
     private func configChanged(_ changed: Bool) {

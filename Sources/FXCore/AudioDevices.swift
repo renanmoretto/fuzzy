@@ -7,6 +7,37 @@ public struct AudioDevice: Hashable, Identifiable {
     public let inputChannels: Int
     public let outputChannels: Int
     public let sampleRate: Double
+    public let transport: UInt32
+
+    public init(id: AudioDeviceID, name: String, inputChannels: Int, outputChannels: Int, sampleRate: Double, transport: UInt32) {
+        self.id = id
+        self.name = name
+        self.inputChannels = inputChannels
+        self.outputChannels = outputChannels
+        self.sampleRate = sampleRate
+        self.transport = transport
+    }
+
+    public var isHeadset: Bool {
+        let n = name.lowercased()
+        return ["earpods", "airpods", "headset", "headphone"].contains { n.contains($0) }
+    }
+
+    public var isInterface: Bool {
+        transport == kAudioDeviceTransportTypeUSB && inputChannels > 0 && !isHeadset
+    }
+}
+
+public enum DeviceDefaults {
+    public static func input(_ devices: [AudioDevice]) -> AudioDevice? {
+        devices.filter(\.isInterface).max { $0.inputChannels < $1.inputChannels }
+            ?? devices.first { $0.inputChannels > 0 && $0.transport == kAudioDeviceTransportTypeBuiltIn }
+    }
+
+    public static func output(_ devices: [AudioDevice]) -> AudioDevice? {
+        devices.first { $0.outputChannels > 0 && $0.isHeadset && $0.transport != kAudioDeviceTransportTypeBluetooth }
+            ?? devices.first { $0.outputChannels > 0 && $0.transport == kAudioDeviceTransportTypeBuiltIn }
+    }
 }
 
 public enum AudioDevices {
@@ -36,7 +67,8 @@ public enum AudioDevices {
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &ids) == noErr else { return [] }
         return ids.map { id in
             AudioDevice(id: id, name: name(id), inputChannels: channels(id, kAudioObjectPropertyScopeInput),
-                        outputChannels: channels(id, kAudioObjectPropertyScopeOutput), sampleRate: sampleRate(id))
+                        outputChannels: channels(id, kAudioObjectPropertyScopeOutput), sampleRate: sampleRate(id),
+                        transport: get(id, kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal, UInt32(0)))
         }
     }
 
