@@ -11,6 +11,7 @@ extension PedalKind {
         case .screamer: return Color(red: 0.16, green: 0.55, blue: 0.3)
         case .overdrive: return Color(red: 0.85, green: 0.65, blue: 0.1)
         case .vibe: return Color(red: 0.22, green: 0.22, blue: 0.26)
+        case .feedback: return Color(red: 0.85, green: 0.35, blue: 0.12)
         case .delay: return Color(red: 0.1, green: 0.5, blue: 0.55)
         case .spring: return Color(red: 0.5, green: 0.36, blue: 0.22)
         case .reverb: return Color(red: 0.18, green: 0.35, blue: 0.7)

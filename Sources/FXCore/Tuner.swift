@@ -23,20 +23,35 @@ public enum PitchDetector {
     public static func detect(_ x: UnsafePointer<Float>, count: Int, sampleRate: Double,
                               minFreq: Double = 60, maxFreq: Double = 1400, threshold: Float = 0.15) -> Double? {
         let tauMax = Int(sampleRate / minFreq)
+        let d = UnsafeMutablePointer<Float>.allocate(capacity: tauMax + 2)
+        let cmnd = UnsafeMutablePointer<Float>.allocate(capacity: tauMax + 2)
+        let diff = UnsafeMutablePointer<Float>.allocate(capacity: max(count, 1))
+        defer {
+            d.deallocate()
+            cmnd.deallocate()
+            diff.deallocate()
+        }
+        return detect(x, count: count, sampleRate: sampleRate, minFreq: minFreq, maxFreq: maxFreq,
+                      threshold: threshold, d: d, cmnd: cmnd, diff: diff)
+    }
+
+    public static func detect(_ x: UnsafePointer<Float>, count: Int, sampleRate: Double,
+                              minFreq: Double, maxFreq: Double, threshold: Float,
+                              d: UnsafeMutablePointer<Float>, cmnd: UnsafeMutablePointer<Float>,
+                              diff: UnsafeMutablePointer<Float>) -> Double? {
+        let tauMax = Int(sampleRate / minFreq)
         let tauMin = max(2, Int(sampleRate / maxFreq))
         let w = count - tauMax - 1
         guard w > tauMax / 2 else { return nil }
 
-        var d = [Float](repeating: 0, count: tauMax + 2)
-        var diff = [Float](repeating: 0, count: w)
         for tau in 1...(tauMax + 1) {
-            vDSP_vsub(x + tau, 1, x, 1, &diff, 1, vDSP_Length(w))
+            vDSP_vsub(x + tau, 1, x, 1, diff, 1, vDSP_Length(w))
             var s: Float = 0
             vDSP_svesq(diff, 1, &s, vDSP_Length(w))
             d[tau] = s
         }
 
-        var cmnd = [Float](repeating: 1, count: tauMax + 2)
+        cmnd[0] = 1
         var running: Float = 0
         for tau in 1...(tauMax + 1) {
             running += d[tau]

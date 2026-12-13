@@ -33,11 +33,11 @@ extension Volume: Pedal {
 }
 
 public enum PedalKind: String, Codable, CaseIterable, Identifiable {
-    case wah, fuzz, screamer, overdrive, vibe, delay, spring, reverb, gate, volume, amp, cabinet
+    case wah, fuzz, screamer, overdrive, vibe, feedback, delay, spring, reverb, gate, volume, amp, cabinet
 
     public var id: String { rawValue }
 
-    public static let boardKinds: [PedalKind] = [.wah, .fuzz, .screamer, .overdrive, .vibe, .delay, .spring, .reverb, .gate, .volume]
+    public static let boardKinds: [PedalKind] = [.wah, .fuzz, .screamer, .overdrive, .vibe, .feedback, .delay, .spring, .reverb, .gate, .volume]
 
     public var title: String {
         switch self {
@@ -46,6 +46,7 @@ public enum PedalKind: String, Codable, CaseIterable, Identifiable {
         case .screamer: return "Green Screamer"
         case .overdrive: return "Overdrive"
         case .vibe: return "Vibe"
+        case .feedback: return "Feedback"
         case .delay: return "Delay"
         case .spring: return "Spring Reverb"
         case .reverb: return "Hall Reverb"
@@ -63,6 +64,7 @@ public enum PedalKind: String, Codable, CaseIterable, Identifiable {
         case .screamer: return Screamer()
         case .overdrive: return Overdrive()
         case .vibe: return Vibe()
+        case .feedback: return Feedback()
         case .delay: return Delay()
         case .spring: return SpringReverb()
         case .reverb: return Reverb()
