@@ -58,11 +58,11 @@ public enum Templates {
         name: "Hendrix — Little Wing", builtIn: true,
         pedals: [
             PedalSetting(.overdrive, enabled: false, ["drive": 0.3, "tone": 0.55, "level": 0.55]),
-            PedalSetting(.vibe, enabled: true, ["speed": 1.2, "intensity": 0.6, "mode": 0, "level": 0.5]),
+            PedalSetting(.rotary, enabled: true, ["speed": 0, "depth": 0.7, "level": 0.5]),
             PedalSetting(.reverb, enabled: true, ["size": 0.5, "damp": 0.5, "mix": 0.18]),
         ],
-        amp: PedalSetting(.amp, ["gain": 0.5, "bass": 0.4, "mid": 0.75, "treble": 0.6, "reverb": 0, "master": 0.65]),
-        cabinet: PedalSetting(.cabinet, ["model": 1, "level": 0.8]))
+        amp: PedalSetting(.amp, ["voice": 1, "gain": 0.45, "bass": 0.45, "mid": 0.55, "treble": 0.6, "reverb": 0, "master": 0.65]),
+        cabinet: PedalSetting(.cabinet, ["model": 1, "level": 0.55]))
 
     public static let clean = Preset(
         id: UUID(uuidString: "5A5A0000-0000-0000-0000-000000000002")!,

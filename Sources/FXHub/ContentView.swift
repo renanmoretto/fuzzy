@@ -11,6 +11,7 @@ extension PedalKind {
         case .screamer: return Color(red: 0.16, green: 0.55, blue: 0.3)
         case .overdrive: return Color(red: 0.85, green: 0.65, blue: 0.1)
         case .vibe: return Color(red: 0.22, green: 0.22, blue: 0.26)
+        case .rotary: return Color(red: 0.5, green: 0.17, blue: 0.2)
         case .feedback: return Color(red: 0.85, green: 0.35, blue: 0.12)
         case .delay: return Color(red: 0.1, green: 0.5, blue: 0.55)
         case .spring: return Color(red: 0.5, green: 0.36, blue: 0.22)
@@ -712,7 +713,7 @@ struct ContentView: View {
 
             HStack(spacing: 14) {
                 Image(systemName: "arrow.right").foregroundStyle(.tertiary)
-                AmpPanel(model: model, pedal: model.rig.amp, kind: .amp, width: 520)
+                AmpPanel(model: model, pedal: model.rig.amp, kind: .amp, width: 600)
                 Image(systemName: "arrow.right").foregroundStyle(.tertiary)
                 AmpPanel(model: model, pedal: model.rig.cabinet, kind: .cabinet, width: 220)
                 Image(systemName: "speaker.wave.3.fill").font(.title2).foregroundStyle(.tertiary)
