@@ -52,3 +52,18 @@ func tempFileURL() -> URL {
 }
 
 func removeFile(_ url: URL) { try? FileManager.default.removeItem(at: url) }
+
+import AVFoundation
+
+func readAudioFile(_ url: URL) throws -> (rate: Double, samples: [Float]) {
+    let f = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
+    let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length))!
+    try f.read(into: buf)
+    return (f.processingFormat.sampleRate, Array(UnsafeBufferPointer(start: buf.floatChannelData![0], count: Int(buf.frameLength))))
+}
+
+func recorderURL(_ template: String) -> URL { Recorder.defaultURL(template: template) }
+
+func tempM4A() -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("fxhub-rec-\(UUID().uuidString).m4a")
+}

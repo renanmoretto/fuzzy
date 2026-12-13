@@ -57,6 +57,9 @@ public final class AudioEngine {
     public private(set) var latencyMs: Double = 0
     public let tunerTap = RingBuffer(capacity: 16384)
     public var tuning = false
+    public let recordTap = RingBuffer(capacity: 1 << 17)
+    public var recording = false
+    public var recordDrops = 0
 
     static let maxFrames = 4096
 
@@ -317,6 +320,10 @@ public final class AudioEngine {
             monoBuf.update(repeating: 0, count: n)
         } else {
             chain.process(monoBuf, count: n)
+        }
+        if recording {
+            let w = recordTap.write(monoBuf, count: n)
+            if w < n { recordDrops += n - w }
         }
         let op = peak(monoBuf, count: n)
         if op > stats.outputPeak { stats.outputPeak = op }
