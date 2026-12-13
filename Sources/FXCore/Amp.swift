@@ -1,8 +1,9 @@
 import Foundation
 
 public final class Amp: Pedal {
-    public let name = "Blackface Amp"
+    public let name = "Amp"
     public var enabled = true
+    public var voice: Float = 0
     public var gain: Float = 0.35
     public var bass: Float = 0.5
     public var mid: Float = 0.5
@@ -10,19 +11,25 @@ public final class Amp: Pedal {
     public var reverb: Float = 0.25
     public var master: Float = 0.5
 
+    public static let voices = ["Blackface", "Plexi"]
+
     public let spring = SpringReverb()
 
     private var sampleRate: Double = 48000
     private var inHP = Biquad()
+    private var bright = Biquad()
     private var bassF = Biquad()
     private var midF = Biquad()
     private var trebleF = Biquad()
-    private var toneKey: (Float, Float, Float) = (-1, -1, -1)
+    private var presence = Biquad()
+    private var interstage = Biquad()
+    private var toneKey: (Float, Float, Float, Float) = (-1, -1, -1, -1)
 
     public init() {}
 
     public var params: [Param] {
-        [Param(self, \.gain, "gain", "Gain", 0...1, 0.35),
+        [Param(self, \.voice, "voice", "Voice", 0...1, 0, .choice(Amp.voices)),
+         Param(self, \.gain, "gain", "Gain", 0...1, 0.35),
          Param(self, \.bass, "bass", "Bass", 0...1, 0.5),
          Param(self, \.mid, "mid", "Mid", 0...1, 0.5),
          Param(self, \.treble, "treble", "Treble", 0...1, 0.6),
@@ -30,28 +37,54 @@ public final class Amp: Pedal {
          Param(self, \.master, "master", "Master", 0...1, 0.5)]
     }
 
+    private var isPlexi: Bool { voice >= 0.5 }
+
     public func prepare(sampleRate: Double) {
         self.sampleRate = sampleRate
-        inHP.highpass(70, sampleRate: sampleRate)
-        inHP.reset()
-        bassF.reset()
-        midF.reset()
-        trebleF.reset()
-        toneKey = (-1, -1, -1)
+        inHP.reset(); bright.reset(); bassF.reset(); midF.reset(); trebleF.reset(); presence.reset(); interstage.reset()
+        toneKey = (-1, -1, -1, -1)
         updateTone()
         spring.prepare(sampleRate: sampleRate)
     }
 
     private func updateTone() {
-        guard toneKey != (bass, mid, treble) else { return }
-        toneKey = (bass, mid, treble)
-        bassF.lowShelf(120, gainDB: Double(bass - 0.5) * 24, sampleRate: sampleRate)
-        midF.peaking(500, q: 0.8, gainDB: Double(mid - 1) * 12, sampleRate: sampleRate)
-        trebleF.highShelf(2800, gainDB: Double(treble - 0.5) * 24, sampleRate: sampleRate)
+        guard toneKey != (voice, bass, mid, treble) else { return }
+        toneKey = (voice, bass, mid, treble)
+        let sr = sampleRate
+        if isPlexi {
+            inHP.highpass(95, sampleRate: sr)
+            bright.highShelf(2500, gainDB: 5, sampleRate: sr)
+            interstage.highpass(160, q: 0.6, sampleRate: sr)
+            bassF.lowShelf(110, gainDB: Double(bass - 0.5) * 18, sampleRate: sr)
+            midF.peaking(700, q: 0.7, gainDB: 3 + Double(mid - 0.5) * 14, sampleRate: sr)
+            trebleF.highShelf(2200, gainDB: Double(treble - 0.5) * 18, sampleRate: sr)
+            presence.peaking(3800, q: 0.9, gainDB: 2.5, sampleRate: sr)
+        } else {
+            inHP.highpass(70, sampleRate: sr)
+            bassF.lowShelf(120, gainDB: Double(bass - 0.5) * 24, sampleRate: sr)
+            midF.peaking(500, q: 0.8, gainDB: Double(mid - 1) * 12, sampleRate: sr)
+            trebleF.highShelf(2800, gainDB: Double(treble - 0.5) * 24, sampleRate: sr)
+        }
     }
 
     public func process(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
         updateTone()
+        if isPlexi {
+            processPlexi(buffer, count: count)
+        } else {
+            processBlackface(buffer, count: count)
+        }
+        if reverb > 0.001 {
+            spring.mix = reverb
+            spring.process(buffer, count: count)
+        }
+        let out = master * 2
+        for i in 0..<count {
+            buffer[i] = tanhf(buffer[i] * 1.3) / 1.3 * out
+        }
+    }
+
+    private func processBlackface(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
         let pre = dbToGain(4 + gain * 36)
         let bias: Float = 0.12
         let rest = tanhf(bias)
@@ -63,13 +96,22 @@ public final class Amp: Pedal {
             let s = v > 0 ? tanhf(v) : tanhf(v * 0.85) / 0.85
             buffer[i] = (s - rest) * norm
         }
-        if reverb > 0.001 {
-            spring.mix = reverb
-            spring.process(buffer, count: count)
-        }
-        let out = master * 2
+    }
+
+    private func processPlexi(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
+        let pre1 = dbToGain(6 + gain * 22)
+        let pre2 = dbToGain(2 + gain * 16)
+        let bias: Float = 0.2
+        let rest = tanhf(bias)
+        let norm = 0.48 / max(1, pre2 * 0.6)
         for i in 0..<count {
-            buffer[i] = tanhf(buffer[i] * 1.3) / 1.3 * out
+            var x = bright.process(inHP.process(buffer[i]))
+            x = tanhf(x * pre1)
+            x = interstage.process(x)
+            x = trebleF.process(midF.process(bassF.process(x)))
+            let v = x * pre2 + bias
+            let s = v > 0 ? tanhf(v) : tanhf(v * 0.7) / 0.7
+            buffer[i] = presence.process((s - rest) * norm)
         }
     }
 }
