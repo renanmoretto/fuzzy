@@ -1,6 +1,8 @@
+import AppKit
 import CoreAudio
 import FXCore
 import Foundation
+import SwiftUI
 
 let args = CommandLine.arguments
 Log.info("FXHub launch args=\(args.dropFirst().joined(separator: " ")) log=\(Log.fileURL.path)")
@@ -41,4 +43,32 @@ if args.contains("--headless") {
     exit(0)
 }
 
-print("UI not implemented yet")
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+    var window: NSWindow!
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 760),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = "FXHub"
+        window.contentView = NSHostingView(rootView: ContentView(model: model))
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        model.boot()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.stop()
+        Log.info("FXHub quit")
+        Log.flush()
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()
