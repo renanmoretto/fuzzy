@@ -36,7 +36,7 @@ final class DelayLine {
 
 public final class Reverb: Effect {
     public let name = "Reverb"
-    public var enabled = false
+    public var enabled = true
     public var size: Float = 0.6
     public var damp: Float = 0.4
     public var mix: Float = 0.25

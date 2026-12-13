@@ -2,7 +2,7 @@ import Foundation
 
 public final class Delay: Effect {
     public let name = "Delay"
-    public var enabled = false
+    public var enabled = true
     public var timeMs: Float = 350
     public var feedback: Float = 0.35
     public var mix: Float = 0.3

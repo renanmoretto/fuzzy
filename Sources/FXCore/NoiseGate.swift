@@ -1,7 +1,7 @@
 import Foundation
 
 public final class NoiseGate: Effect {
-    public let name = "Gate"
+    public let name = "Noise Gate"
     public var enabled = true
     public var thresholdDB: Float = -60
 

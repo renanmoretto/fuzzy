@@ -1,0 +1,68 @@
+import Foundation
+
+public final class Cabinet: Pedal {
+    public let name = "Cabinet"
+    public var enabled = true
+    public var model: Float = 0
+    public var level: Float = 0.5
+
+    public static let models = ["4x10", "4x12"]
+
+    private var sampleRate: Double = 48000
+    private var hp = Biquad()
+    private var thump = Biquad()
+    private var boxy = Biquad()
+    private var presence = Biquad()
+    private var lp1 = Biquad()
+    private var lp2 = Biquad()
+    private var configured = -1
+
+    public init() {}
+
+    public var params: [Param] {
+        [Param(self, \.model, "model", "Model", 0...1, 0, .choice(Cabinet.models)),
+         Param(self, \.level, "level", "Level", 0...1, 0.5)]
+    }
+
+    public func prepare(sampleRate: Double) {
+        self.sampleRate = sampleRate
+        configured = -1
+        configure()
+        hp.reset(); thump.reset(); boxy.reset(); presence.reset(); lp1.reset(); lp2.reset()
+    }
+
+    private func configure() {
+        let m = Int(model.rounded())
+        guard m != configured else { return }
+        configured = m
+        let sr = sampleRate
+        if m == 0 {
+            hp.highpass(75, q: 0.8, sampleRate: sr)
+            thump.peaking(115, q: 1.3, gainDB: 3, sampleRate: sr)
+            boxy.peaking(450, q: 1.0, gainDB: -3, sampleRate: sr)
+            presence.peaking(1900, q: 1.2, gainDB: 3.5, sampleRate: sr)
+            lp1.lowpass(5600, q: 0.7, sampleRate: sr)
+            lp2.lowpass(6200, q: 0.9, sampleRate: sr)
+        } else {
+            hp.highpass(70, q: 0.9, sampleRate: sr)
+            thump.peaking(100, q: 1.5, gainDB: 4.5, sampleRate: sr)
+            boxy.peaking(620, q: 1.0, gainDB: -4, sampleRate: sr)
+            presence.peaking(2600, q: 1.5, gainDB: 4, sampleRate: sr)
+            lp1.lowpass(4600, q: 0.7, sampleRate: sr)
+            lp2.lowpass(5200, q: 0.9, sampleRate: sr)
+        }
+    }
+
+    public func process(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
+        configure()
+        let out = level * 2
+        for i in 0..<count {
+            var x = hp.process(buffer[i])
+            x = thump.process(x)
+            x = boxy.process(x)
+            x = presence.process(x)
+            x = lp2.process(lp1.process(x))
+            buffer[i] = x * out
+        }
+    }
+}

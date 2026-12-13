@@ -22,3 +22,27 @@ func run(_ fx: Effect, _ input: [Float], block: Int = 64) -> [Float] {
 
 func peakOf(_ x: ArraySlice<Float>) -> Float { x.map { abs($0) }.max() ?? 0 }
 func peakOf(_ x: [Float]) -> Float { peakOf(x[...]) }
+
+func rms(_ x: ArraySlice<Float>) -> Float { sqrtf(x.reduce(0) { $0 + $1 * $1 } / Float(max(x.count, 1))) }
+func rms(_ x: [Float]) -> Float { rms(x[...]) }
+
+func magnitude(_ x: ArraySlice<Float>, freq: Double) -> Double {
+    let w = 2 * Double.pi * freq / sr
+    var re = 0.0, im = 0.0
+    for (i, v) in x.enumerated() {
+        re += Double(v) * cos(w * Double(i))
+        im -= Double(v) * sin(w * Double(i))
+    }
+    return 2 * sqrt(re * re + im * im) / Double(x.count)
+}
+
+func prepared(_ p: Pedal) -> Pedal {
+    p.prepare(sampleRate: sr)
+    return p
+}
+
+func toneGain(_ p: Pedal, freq: Double, amp: Float = 0.01) -> Double {
+    let fx = prepared(p)
+    let out = run(fx, sine(freq: freq, amp: amp, count: 24000))
+    return magnitude(out[12000...], freq: freq) / Double(amp)
+}

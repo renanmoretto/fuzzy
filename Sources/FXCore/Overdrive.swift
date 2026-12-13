@@ -1,7 +1,7 @@
 import Foundation
 
 public final class Overdrive: Effect {
-    public let name = "Drive"
+    public let name = "Overdrive"
     public var enabled = true
     public var drive: Float = 0.5
     public var tone: Float = 0.5
