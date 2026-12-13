@@ -100,9 +100,8 @@ import Testing
 @Test func chainClampsAndKillsNaN() {
     let c = FXChain()
     c.prepare(sampleRate: sr)
-    c.volume.db = 12
-    c.delay.enabled = true
-    c.reverb.enabled = true
+    c.master.db = 12
+    c.setPedals([Delay(), Reverb()])
     var input = sine(freq: 100, amp: 1, count: 48000)
     input[100] = .nan
     var data = input

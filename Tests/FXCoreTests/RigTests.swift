@@ -1,0 +1,91 @@
+import Testing
+import Synchronization
+@testable import FXCore
+
+@Test func chainRunsPedalsInOrder() {
+    let c = FXChain()
+    c.prepare(sampleRate: sr)
+    let a = Volume(); a.db = -6
+    let b = Volume(); b.db = -6
+    a.prepare(sampleRate: sr)
+    b.prepare(sampleRate: sr)
+    c.setPedals([a, b])
+    var x = [Float](repeating: 0.5, count: 4800)
+    x.withUnsafeMutableBufferPointer { c.process($0.baseAddress!, count: $0.count) }
+    #expect(abs(x.last! - 0.5 * dbToGain(-12)) < 1e-3)
+    b.enabled = false
+    var y = [Float](repeating: 0.5, count: 4800)
+    y.withUnsafeMutableBufferPointer { c.process($0.baseAddress!, count: $0.count) }
+    #expect(abs(y.last! - 0.5 * dbToGain(-6)) < 1e-3)
+}
+
+@Test func chainSwapWhileProcessingIsSafe() async {
+    let c = FXChain()
+    c.prepare(sampleRate: sr)
+    let iterations = Atomic(0)
+    let worker = Task.detached {
+        var buf = [Float](repeating: 0.1, count: 64)
+        for _ in 0..<20000 {
+            buf.withUnsafeMutableBufferPointer { c.process($0.baseAddress!, count: 64) }
+            iterations.add(1, ordering: .relaxed)
+        }
+        return buf.allSatisfy { $0.isFinite }
+    }
+    while iterations.load(ordering: .relaxed) == 0 { await Task.yield() }
+    var swaps = 0
+    while iterations.load(ordering: .relaxed) < 20000 {
+        c.setPedals(swaps % 2 == 0 ? [Screamer(), Vibe()] : [Fuzz()])
+        swaps += 1
+    }
+    #expect(await worker.value)
+    #expect(swaps > 10)
+}
+
+@Test func rigLoadAddMoveRemoveSnapshot() {
+    let rig = Rig(chain: FXChain())
+    rig.load(Templates.srv)
+    #expect(rig.slots.map(\.kind) == [.wah, .fuzz, .screamer, .vibe])
+    #expect(rig.chain.pedals.count == 6)
+    #expect(rig.chain.pedals.last === rig.cabinet)
+    #expect(rig.slots[2].pedal.enabled)
+    #expect(!rig.slots[0].pedal.enabled)
+    #expect((rig.slots[2].pedal as? Screamer)?.drive == 0.2)
+
+    let delay = rig.add(.delay)
+    #expect(rig.slots.last?.id == delay.id)
+    rig.move(delay.id, to: 0)
+    #expect(rig.slots.first?.kind == .delay)
+    rig.move(delay.id, by: 1)
+    #expect(rig.slots[1].kind == .delay)
+    rig.remove(rig.slots[0].id)
+    #expect(rig.slots.map(\.kind) == [.delay, .fuzz, .screamer, .vibe])
+    #expect(rig.chain.pedals.count == 6)
+
+    rig.amp.gain = 0.9
+    let snap = rig.snapshot(name: "Mine")
+    let other = Rig(chain: FXChain())
+    other.load(snap)
+    #expect(other.slots.map(\.kind) == rig.slots.map(\.kind))
+    #expect(other.amp.gain == 0.9)
+    #expect(other.snapshot(name: "Mine", id: snap.id) == snap)
+}
+
+@Test func presetStoreSavesLoadsDeletes() throws {
+    let url = tempFileURL()
+    defer { removeFile(url) }
+    let store = PresetStore(url: url)
+    #expect(store.user.isEmpty)
+    #expect(store.all.first?.name == Templates.srv.name)
+
+    let rig = Rig(chain: FXChain())
+    rig.load(Templates.srv)
+    var p = store.save(rig.snapshot(name: "My SRV"))
+    #expect(!p.builtIn)
+    p.name = "My SRV 2"
+    store.save(p)
+    let reread = PresetStore(url: url)
+    #expect(reread.user.count == 1)
+    #expect(reread.user[0] == p)
+    reread.delete(p.id)
+    #expect(PresetStore(url: url).user.isEmpty)
+}

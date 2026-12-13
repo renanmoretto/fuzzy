@@ -25,7 +25,11 @@ if args.contains("--headless") {
     let output = value("--out").flatMap { AudioDeviceID($0) } ?? AudioDevices.defaultOutput()
     let buffer = value("--buffer").flatMap { Int($0) } ?? 64
     let engine = AudioEngine()
-    engine.chain.volume.db = Float(value("--volume") ?? "-60") ?? -60
+    let rig = Rig(chain: engine.chain)
+    let preset = Templates.builtIn.first { $0.name.lowercased().hasPrefix((value("--preset") ?? "srv").lowercased()) } ?? Templates.srv
+    rig.load(preset)
+    for s in rig.slots { s.pedal.enabled = args.contains("--all-on") || s.pedal.enabled }
+    engine.chain.master.db = Float(value("--volume") ?? "-60") ?? -60
     do {
         try engine.start(EngineConfig(input: input, output: output, bufferFrames: buffer))
     } catch {
@@ -48,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 760),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "FXHub"
         window.contentView = NSHostingView(rootView: ContentView(model: model))

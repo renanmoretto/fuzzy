@@ -46,3 +46,9 @@ func toneGain(_ p: Pedal, freq: Double, amp: Float = 0.01) -> Double {
     let out = run(fx, sine(freq: freq, amp: amp, count: 24000))
     return magnitude(out[12000...], freq: freq) / Double(amp)
 }
+
+func tempFileURL() -> URL {
+    URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("fxhub-test-\(UUID()).json")
+}
+
+func removeFile(_ url: URL) { try? FileManager.default.removeItem(at: url) }
