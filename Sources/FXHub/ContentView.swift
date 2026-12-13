@@ -28,7 +28,7 @@ struct MeterBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(label).font(.caption2).foregroundStyle(.secondary).frame(width: 22, alignment: .leading)
+            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize().frame(width: 24, alignment: .leading)
             GeometryReader { g in
                 let frac = CGFloat(max(0, min(1, (db + 60) / 60)))
                 ZStack(alignment: .leading) {
@@ -140,25 +140,32 @@ struct ChoiceSwitch: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            HStack(spacing: 0) {
-                ForEach(Array(names.enumerated()), id: \.offset) { i, name in
-                    let on = Int(param.value.rounded()) == i
-                    Button {
-                        onChange(Float(i))
-                        onCommit()
-                    } label: {
-                        Text(name)
-                            .font(.system(size: 9, weight: .semibold))
-                            .padding(.horizontal, 6).padding(.vertical, 4)
-                            .frame(maxWidth: .infinity)
-                            .background(on ? Color.white.opacity(0.85) : Color.black.opacity(0.3))
-                            .foregroundStyle(on ? Color.black : Color.white.opacity(0.8))
-                    }
-                    .buttonStyle(.plain)
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) { segments }
+                VStack(spacing: 0) { segments }
             }
             .clipShape(RoundedRectangle(cornerRadius: 5))
             Text(param.label.uppercased()).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+        }
+    }
+
+    private var segments: some View {
+        ForEach(Array(names.enumerated()), id: \.offset) { i, name in
+            let on = Int(param.value.rounded()) == i
+            Button {
+                onChange(Float(i))
+                onCommit()
+            } label: {
+                Text(name)
+                    .font(.system(size: 9, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 6).padding(.vertical, 4)
+                    .frame(maxWidth: .infinity)
+                    .background(on ? Color.white.opacity(0.85) : Color.black.opacity(0.3))
+                    .foregroundStyle(on ? Color.black : Color.white.opacity(0.8))
+            }
+            .buttonStyle(.plain)
         }
     }
 }
