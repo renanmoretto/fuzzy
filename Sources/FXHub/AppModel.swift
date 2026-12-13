@@ -4,11 +4,34 @@ import FXCore
 import Foundation
 import SwiftUI
 
+final class Meters: ObservableObject {
+    @Published var input: Float = -120
+    @Published var output: Float = -120
+    @Published var cpu: Double = 0
+    @Published var problems = 0
+}
+
+final class TunerModel: ObservableObject {
+    @Published var reading: TunerReading?
+    @Published var level: Float = -120
+}
+
 final class AppModel: ObservableObject {
     static let bufferSizes = [16, 32, 64, 128, 256, 512]
 
     let engine = AudioEngine()
     var chain: FXChain { engine.chain }
+    let rig: Rig
+    let store = PresetStore()
+    let meters = Meters()
+    let tunerModel = TunerModel()
+    private let tuner = Tuner()
+    private var lastTunerNote = ""
+
+    @Published var presets: [Preset] = []
+    @Published var current: Preset = Templates.srv
+    private var baseline: Preset = Templates.srv
+    @Published var tuning = false { didSet { tuningChanged(oldValue) } }
 
     @Published var devices: [AudioDevice] = []
     @Published var inputID: AudioDeviceID = 0 { didSet { configChanged(oldValue != inputID) } }
@@ -17,13 +40,10 @@ final class AppModel: ObservableObject {
     @Published var bufferFrames = 64 { didSet { configChanged(oldValue != bufferFrames) } }
     @Published var running = false
     @Published var status = "Stopped"
-    @Published var inputLevel: Float = -120
-    @Published var outputLevel: Float = -120
-    @Published var cpu: Double = 0
-    @Published var problems = 0
 
     private var suppressRestart = false
     private var timer: Timer?
+    private var tunerTimer: Timer?
     private var ticks = 0
 
     var inputDevices: [AudioDevice] { devices.filter { $0.inputChannels > 0 } }
@@ -31,6 +51,9 @@ final class AppModel: ObservableObject {
     var inputChannelCount: Int { devices.first { $0.id == inputID }?.inputChannels ?? 1 }
 
     init() {
+        rig = Rig(chain: engine.chain)
+        presets = store.all
+        load(Templates.srv)
         refreshDevices()
         pickBestDevices()
         AudioDevices.onDevicesChanged { [weak self] in self?.devicesChanged() }
@@ -113,7 +136,7 @@ final class AppModel: ObservableObject {
         do {
             try engine.start(EngineConfig(input: inputID, output: outputID, inputChannel: inputChannel, bufferFrames: bufferFrames))
             running = true
-            problems = 0
+            meters.problems = 0
             status = String(format: "%@ • %.0f Hz • buffer %d • ~%.1f ms round trip",
                             engine.duplex ? "Interface (duplex)" : "Split devices", engine.sampleRate, engine.bufferFrames, engine.latencyMs)
         } catch {
@@ -131,15 +154,14 @@ final class AppModel: ObservableObject {
 
     private func tick() {
         guard running else {
-            inputLevel = -120
-            outputLevel = -120
+            if meters.input > -120 { meters.input = -120; meters.output = -120 }
             return
         }
         let s = engine.stats
-        inputLevel = AudioEngine.db(s.inputPeak)
-        outputLevel = AudioEngine.db(s.outputPeak)
-        cpu = engine.cpuLoad
-        problems = s.underruns + s.drops + s.overloads + s.renderErrors
+        meters.input = AudioEngine.db(s.inputPeak)
+        meters.output = AudioEngine.db(s.outputPeak)
+        meters.cpu = engine.cpuLoad
+        meters.problems = s.underruns + s.drops + s.overloads + s.renderErrors
         ticks += 1
         if ticks % 50 == 0 {
             Log.info("stats \(engine.takeStatsLine())")
@@ -149,18 +171,120 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func binding(_ get: @escaping () -> Float, _ set: @escaping (Float) -> Void) -> Binding<Float> {
-        Binding(get: get, set: { [weak self] v in
-            set(v)
-            self?.objectWillChange.send()
-        })
+    var isModified: Bool { rig.snapshot(name: current.name, id: current.id) != baseline }
+
+    func load(_ preset: Preset) {
+        rig.load(preset)
+        current = preset
+        baseline = rig.snapshot(name: preset.name, id: preset.id)
+        Log.info("ui template selected '\(preset.name)'")
     }
 
-    func toggle(_ get: @escaping () -> Bool, _ set: @escaping (Bool) -> Void, _ label: String) -> Binding<Bool> {
-        Binding(get: get, set: { [weak self] v in
-            set(v)
-            Log.info("\(label) \(v ? "on" : "off")")
-            self?.objectWillChange.send()
-        })
+    func reloadCurrent() { load(current) }
+
+    func saveCurrent() {
+        guard !current.builtIn else { return }
+        current = store.save(rig.snapshot(name: current.name, id: current.id))
+        baseline = rig.snapshot(name: current.name, id: current.id)
+        presets = store.all
+    }
+
+    func saveAs(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        current = store.save(rig.snapshot(name: trimmed))
+        baseline = rig.snapshot(name: current.name, id: current.id)
+        presets = store.all
+    }
+
+    func deleteCurrent() {
+        guard !current.builtIn else { return }
+        store.delete(current.id)
+        presets = store.all
+        load(Templates.srv)
+    }
+
+    func add(_ kind: PedalKind) {
+        rig.add(kind)
+        objectWillChange.send()
+    }
+
+    func remove(_ id: UUID) {
+        rig.remove(id)
+        objectWillChange.send()
+    }
+
+    func move(_ id: UUID, by offset: Int) {
+        rig.move(id, by: offset)
+        objectWillChange.send()
+    }
+
+    func move(_ id: UUID, to index: Int) {
+        rig.move(id, to: index)
+        objectWillChange.send()
+    }
+
+    func setEnabled(_ pedal: Pedal, _ on: Bool) {
+        pedal.enabled = on
+        Log.info("pedal \(pedal.name) \(on ? "on" : "off")")
+        objectWillChange.send()
+    }
+
+    func set(_ param: Param, _ value: Float) {
+        param.value = value
+        objectWillChange.send()
+    }
+
+    func committed(_ pedal: Pedal, _ param: Param) {
+        Log.info("param \(pedal.name).\(param.key)=\(String(format: "%.3f", param.value)) (\(param.display))")
+    }
+
+    func reset(_ pedal: Pedal) {
+        pedal.resetToDefaults()
+        Log.info("pedal \(pedal.name) reset to defaults")
+        objectWillChange.send()
+    }
+
+    var masterDB: Float {
+        get { chain.master.db }
+        set {
+            chain.master.db = newValue
+            objectWillChange.send()
+        }
+    }
+
+    var bypass: Bool {
+        get { chain.bypass }
+        set {
+            chain.bypass = newValue
+            Log.info("bypass \(newValue ? "on" : "off")")
+            objectWillChange.send()
+        }
+    }
+
+    private func tuningChanged(_ old: Bool) {
+        guard old != tuning else { return }
+        engine.tuning = tuning
+        Log.info("tuner \(tuning ? "on (output muted)" : "off")")
+        tunerTimer?.invalidate()
+        tunerTimer = nil
+        guard tuning else { return }
+        tuner.reset()
+        tuner.sampleRate = engine.sampleRate > 0 ? engine.sampleRate : 48000
+        tunerModel.reading = nil
+        lastTunerNote = ""
+        tunerTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in self?.tunerTick() }
+    }
+
+    private func tunerTick() {
+        tuner.push(from: engine.tunerTap)
+        let r = tuner.update()
+        tunerModel.reading = r
+        tunerModel.level = tuner.levelDB
+        let note = r.map { "\($0.note)\($0.octave)" } ?? ""
+        if note != lastTunerNote {
+            lastTunerNote = note
+            if let r { Log.info(String(format: "tuner %@%d %.1f Hz %+.0f cents", r.note, r.octave, r.frequency, r.cents)) }
+        }
     }
 }
