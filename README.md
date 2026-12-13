@@ -78,3 +78,7 @@ Runs the engine without a window and logs latency and CPU stats. Useful for chec
 - `Sources/FXCore`: the audio engine, devices, DSP, pedals, templates, recorder and session store.
 - `Sources/FXHub`: the SwiftUI app and headless entry point.
 - `Tests/FXCoreTests`: the tests.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
