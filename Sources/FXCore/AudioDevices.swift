@@ -29,6 +29,18 @@ public struct AudioDevice: Hashable, Identifiable {
 }
 
 public enum DeviceDefaults {
+    public static func input(_ devices: [AudioDevice], preferred: String?) -> AudioDevice? {
+        let ins = devices.filter { $0.inputChannels > 0 }
+        let pref = ins.first { $0.name == preferred }
+        if let pref, pref.isInterface { return pref }
+        if let iface = input(devices), iface.isInterface { return iface }
+        return pref ?? input(devices)
+    }
+
+    public static func output(_ devices: [AudioDevice], preferred: String?) -> AudioDevice? {
+        devices.first { $0.outputChannels > 0 && $0.name == preferred } ?? output(devices)
+    }
+
     public static func input(_ devices: [AudioDevice]) -> AudioDevice? {
         devices.filter(\.isInterface).max { $0.inputChannels < $1.inputChannels }
             ?? devices.first { $0.inputChannels > 0 && $0.transport == kAudioDeviceTransportTypeBuiltIn }

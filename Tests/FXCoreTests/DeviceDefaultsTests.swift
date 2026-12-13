@@ -36,3 +36,12 @@ private let speakers = dev(76, "MacBook Air Speakers", 0, 2, builtIn)
     #expect(DeviceDefaults.output(all)?.id == 98)
     #expect(all.allSatisfy { !$0.isInterface })
 }
+
+@Test func preferredDevicesRespectedButInterfaceWinsInput() {
+    let all = [iphone, earpods, earpodsMic, codecOut, codecIn, macMic, speakers]
+    #expect(DeviceDefaults.output(all, preferred: "MacBook Air Speakers")?.id == 76)
+    #expect(DeviceDefaults.output(all, preferred: "Gone Device")?.id == 98)
+    #expect(DeviceDefaults.input(all, preferred: "MacBook Air Microphone")?.id == 96)
+    #expect(DeviceDefaults.input([macMic, iphone, speakers], preferred: "iPhone Microphone")?.id == 88)
+    #expect(DeviceDefaults.input([macMic, iphone, speakers], preferred: nil)?.id == 83)
+}

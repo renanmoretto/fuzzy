@@ -89,3 +89,27 @@ import Synchronization
     reread.delete(p.id)
     #expect(PresetStore(url: url).user.isEmpty)
 }
+
+@Test func sessionStoreRoundTripsAndRestoresEdits() throws {
+    let url = tempFileURL()
+    defer { removeFile(url) }
+    let rig = Rig(chain: FXChain())
+    rig.load(Templates.srv)
+    let baseline = rig.snapshot(name: Templates.srv.name, id: Templates.srv.id)
+    rig.slots[2].pedal.param("drive")!.value = 0.9
+    rig.add(.delay)
+    let board = rig.snapshot(name: Templates.srv.name, id: Templates.srv.id)
+    #expect(board != baseline)
+
+    SessionStore(url: url).save(Session(template: Templates.srv, board: board, masterDB: -6, bufferFrames: 32, inputChannel: 1, outputName: "EarPods"))
+    let s = try #require(SessionStore(url: url).load())
+    #expect(s.template == Templates.srv)
+    #expect(s.masterDB == -6 && s.bufferFrames == 32 && s.inputChannel == 1)
+    #expect(s.inputName == nil && s.outputName == "EarPods")
+
+    let restored = Rig(chain: FXChain())
+    restored.load(s.board)
+    #expect(restored.snapshot(name: s.template.name, id: s.template.id) == board)
+    #expect(restored.slots.last?.kind == .delay)
+    #expect(abs(restored.slots[2].pedal.param("drive")!.value - 0.9) < 1e-6)
+}
