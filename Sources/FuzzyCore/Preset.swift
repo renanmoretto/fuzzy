@@ -59,36 +59,46 @@ public struct Preset: Codable, Equatable, Identifiable {
 }
 
 public enum Templates {
-    public static let srv = Preset(
-        id: UUID(uuidString: "5A5A0000-0000-0000-0000-000000000001")!,
-        name: "SRV — Texas Blues", builtIn: true,
-        pedals: [
-            PedalSetting(.wah, enabled: false, ["sensitivity": 0.55, "resonance": 0.65, "level": 0.5]),
-            PedalSetting(.fuzz, enabled: false, ["fuzz": 0.75, "volume": 0.45]),
-            PedalSetting(.screamer, enabled: true, ["drive": 0.2, "tone": 0.55, "level": 0.75]),
-            PedalSetting(.vibe, enabled: false, ["speed": 1.6, "intensity": 0.75, "mode": 0, "level": 0.5]),
-        ],
-        amp: PedalSetting(.amp, ["gain": 0.45, "bass": 0.45, "mid": 0.6, "treble": 0.65, "reverb": 0.3, "master": 0.55]),
-        cabinet: PedalSetting(.cabinet, ["model": 0, "level": 0.5]))
+    public static let srvID = UUID(uuidString: "5A5A0000-0000-0000-0000-000000000001")!
+    public static let littleWingID = UUID(uuidString: "5A5A0000-0000-0000-0000-000000000003")!
 
-    public static let littleWing = Preset(
-        id: UUID(uuidString: "5A5A0000-0000-0000-0000-000000000003")!,
-        name: "Hendrix — Little Wing", builtIn: true,
-        pedals: [
-            PedalSetting(.overdrive, enabled: false, ["drive": 0.3, "tone": 0.55, "level": 0.55]),
-            PedalSetting(.rotary, enabled: true, ["speed": 0, "depth": 0.7, "level": 0.5]),
-            PedalSetting(.reverb, enabled: true, ["size": 0.5, "damp": 0.5, "mix": 0.18]),
-        ],
-        amp: PedalSetting(.amp, ["voice": 1, "gain": 0.45, "bass": 0.45, "mid": 0.55, "treble": 0.6, "reverb": 0, "master": 0.65]),
-        cabinet: PedalSetting(.cabinet, ["model": 1, "level": 0.55]))
+    public static let directory: URL? = {
+        let candidates = [
+            Bundle.main.resourceURL?.appendingPathComponent("templates"),
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("templates"),
+        ].compactMap { $0 }
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
+    }()
 
-    public static let clean = Preset(
-        id: UUID(uuidString: "5A5A0000-0000-0000-0000-000000000002")!,
-        name: "Clean Amp", builtIn: true, pedals: [],
-        amp: PedalSetting(.amp, ["gain": 0.2, "bass": 0.5, "mid": 0.5, "treble": 0.6, "reverb": 0.2, "master": 0.5]),
-        cabinet: PedalSetting(.cabinet, ["model": 0, "level": 0.5]))
+    public static let builtIn: [Preset] = {
+        guard let dir = directory else {
+            Log.error("templates: no templates folder found")
+            return []
+        }
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        var presets: [Preset] = []
+        for file in files where file.pathExtension == "json" {
+            do {
+                var p = try JSONDecoder().decode(Preset.self, from: Data(contentsOf: file))
+                p.builtIn = true
+                presets.append(p)
+            } catch {
+                Log.error("templates: \(file.lastPathComponent) failed to load: \(error)")
+            }
+        }
+        presets.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        Log.info("templates: loaded \(presets.count) from \(dir.path): \(presets.map(\.name).joined(separator: ", "))")
+        return presets
+    }()
 
-    public static let builtIn = [srv, littleWing, clean]
+    public static var srv: Preset { find(srvID) }
+    public static var littleWing: Preset { find(littleWingID) }
+
+    private static func find(_ id: UUID) -> Preset {
+        if let p = builtIn.first(where: { $0.id == id }) { return p }
+        Log.warn("templates: \(id) missing, using an empty board")
+        return Preset(id: id, name: "Empty", builtIn: true, pedals: [])
+    }
 }
 
 public final class PresetStore {

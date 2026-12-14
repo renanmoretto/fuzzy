@@ -75,7 +75,7 @@ import Synchronization
     defer { removeFile(url) }
     let store = PresetStore(url: url)
     #expect(store.user.isEmpty)
-    #expect(store.all.first?.name == Templates.srv.name)
+    #expect(store.all.first?.builtIn == true)
 
     let rig = Rig(chain: FXChain())
     rig.load(Templates.srv)

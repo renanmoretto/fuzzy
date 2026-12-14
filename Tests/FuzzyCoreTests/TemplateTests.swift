@@ -12,6 +12,9 @@ private func render(_ preset: Preset, _ input: [Float]) -> [Float] {
 
 @Test func builtInTemplatesUseRealKnobsAndUniqueIDs() {
     let all = Templates.builtIn
+    #expect(all.contains { $0.id == Templates.srvID })
+    #expect(all.contains { $0.id == Templates.littleWingID })
+    #expect(all.allSatisfy { $0.builtIn })
     #expect(Set(all.map(\.id)).count == all.count)
     for preset in all {
         for setting in preset.pedals + [preset.amp, preset.cabinet] {
