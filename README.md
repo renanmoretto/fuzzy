@@ -78,6 +78,29 @@ Runs the engine without a window and logs latency and CPU stats. Useful for chec
 - `Sources/FuzzyCore`: the audio engine, devices, DSP, pedals, templates, recorder and session store.
 - `Sources/Fuzzy`: the SwiftUI app and headless entry point.
 - `Tests/FuzzyCoreTests`: the tests.
+- `templates`: the built-in templates, one JSON file each.
+
+## Templates
+
+Each file in `templates/` is one built-in template. `build.sh` bundles them into the app, and they show up in the menu sorted by name. To add one, drop in a new file and rebuild:
+
+```json
+{
+  "id": "5A5A0000-0000-0000-0000-000000000004",
+  "name": "My Tone",
+  "pedals": [
+    { "kind": "screamer", "values": { "drive": 0.4, "tone": 0.5, "level": 0.7 } },
+    { "kind": "delay", "enabled": false }
+  ],
+  "amp": { "kind": "amp", "values": { "voice": 1, "gain": 0.5 } },
+  "cabinet": { "kind": "cabinet", "values": { "model": 1 } }
+}
+```
+
+- `id` must be unique.
+- `kind` is the pedal's type: `wah`, `fuzz`, `screamer`, `overdrive`, `vibe`, `rotary`, `feedback`, `delay`, `spring`, `reverb`, `gate`, `volume`.
+- `enabled` defaults to `true`. Knobs left out of `values` keep their default.
+- Most values are knob positions from 0 to 1. Choices are an index, for example `voice` 0 is Blackface and 1 is Plexi.
 
 ## License
 
