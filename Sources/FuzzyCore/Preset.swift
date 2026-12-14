@@ -13,6 +13,14 @@ public struct PedalSetting: Codable, Equatable, Identifiable {
         self.values = values
     }
 
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        kind = try c.decode(PedalKind.self, forKey: .kind)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        values = try c.decodeIfPresent([String: Float].self, forKey: .values) ?? [:]
+    }
+
     public func makePedal() -> Pedal {
         let p = kind.make()
         p.enabled = enabled
@@ -37,6 +45,16 @@ public struct Preset: Codable, Equatable, Identifiable {
         self.pedals = pedals
         self.amp = amp
         self.cabinet = cabinet
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        builtIn = try c.decodeIfPresent(Bool.self, forKey: .builtIn) ?? false
+        pedals = try c.decodeIfPresent([PedalSetting].self, forKey: .pedals) ?? []
+        amp = try c.decodeIfPresent(PedalSetting.self, forKey: .amp) ?? PedalSetting(.amp)
+        cabinet = try c.decodeIfPresent(PedalSetting.self, forKey: .cabinet) ?? PedalSetting(.cabinet)
     }
 }
 
