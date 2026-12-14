@@ -105,7 +105,7 @@ final class AppModel: ObservableObject {
         requestMic { [weak self] granted in
             guard let self else { return }
             if !granted {
-                self.status = "Microphone access denied. Enable FXHub in System Settings > Privacy & Security > Microphone."
+                self.status = "Microphone access denied. Enable Fuzzy in System Settings > Privacy & Security > Microphone."
                 return
             }
             if self.inputIsInterface {

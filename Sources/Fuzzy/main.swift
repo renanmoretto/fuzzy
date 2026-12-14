@@ -5,7 +5,7 @@ import Foundation
 import SwiftUI
 
 let args = CommandLine.arguments
-Log.info("FXHub launch args=\(args.dropFirst().joined(separator: " ")) log=\(Log.fileURL.path)")
+Log.info("Fuzzy launch args=\(args.dropFirst().joined(separator: " ")) log=\(Log.fileURL.path)")
 
 func value(_ flag: String) -> String? {
     guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "FXHub"
+        window.title = "Fuzzy"
         window.contentView = NSHostingView(rootView: ContentView(model: model))
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         model.shutdown()
-        Log.info("FXHub quit")
+        Log.info("Fuzzy quit")
         Log.flush()
     }
 }

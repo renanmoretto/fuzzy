@@ -1,4 +1,4 @@
 .build/
-FXHub.app/
+*.app/
 *.log
 .DS_Store
