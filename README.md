@@ -1,4 +1,4 @@
-# FXHub
+# Fuzzy
 
 A low-latency guitar effects app for macOS. Plug in a USB audio interface, open the app, play. No drivers, no plugins, no downloads: it talks to Core Audio directly.
 
@@ -12,7 +12,7 @@ A low-latency guitar effects app for macOS. Plug in a USB audio interface, open 
 - **Amp and cab**: Blackface or Plexi amp voice, into a 4x10 or 4x12 cabinet.
 - **Templates**: SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
 - **Tuner**: a chromatic tuner that mutes the output while you tune.
-- **Recording**: saves the processed sound to `.m4a` (AAC) in `~/Music/FXHub`.
+- **Recording**: saves the processed sound to `.m4a` (AAC) in `~/Music/Fuzzy`.
 - **Session restore**: reopens with the same board, knobs, volume and devices you had when you quit.
 
 ## Requirements
@@ -24,15 +24,15 @@ A low-latency guitar effects app for macOS. Plug in a USB audio interface, open 
 
 ```bash
 ./build.sh
-open FXHub.app
+open Fuzzy.app
 ```
 
-`build.sh` makes a release build and wraps it in a signed `FXHub.app`. The first launch asks for microphone access, which the app needs to read your interface input. Because the app is signed locally rather than with a developer certificate, macOS asks again after each rebuild.
+`build.sh` makes a release build and wraps it in a signed `Fuzzy.app`. The first launch asks for microphone access, which the app needs to read your interface input. Because the app is signed locally rather than with a developer certificate, macOS asks again after each rebuild.
 
 To quit from the terminal and still save your session:
 
 ```bash
-osascript -e 'quit app "FXHub"'
+osascript -e 'quit app "Fuzzy"'
 ```
 
 ## Shortcuts
@@ -58,8 +58,8 @@ This runs the swift-testing suite: DSP behaviour of each pedal, the tuner, the r
 Runs the engine without a window and logs latency and CPU stats. Useful for checking performance.
 
 ```bash
-.build/release/FXHub --list
-.build/release/FXHub --headless 10 --buffer 32 --preset srv --all-on
+.build/release/Fuzzy --list
+.build/release/Fuzzy --headless 10 --buffer 32 --preset srv --all-on
 ```
 
 `--list` prints each audio device's ID. Use those IDs with `--in` and `--out`.
@@ -68,16 +68,16 @@ Runs the engine without a window and logs latency and CPU stats. Useful for chec
 
 | What | Where |
 | --- | --- |
-| Log | `~/Library/Logs/FXHub.log` |
-| Your templates | `~/Library/Application Support/FXHub/presets.json` |
-| Last session | `~/Library/Application Support/FXHub/session.json` |
-| Recordings | `~/Music/FXHub/` |
+| Log | `~/Library/Logs/Fuzzy.log` |
+| Your templates | `~/Library/Application Support/Fuzzy/presets.json` |
+| Last session | `~/Library/Application Support/Fuzzy/session.json` |
+| Recordings | `~/Music/Fuzzy/` |
 
 ## Layout
 
-- `Sources/FXCore`: the audio engine, devices, DSP, pedals, templates, recorder and session store.
-- `Sources/FXHub`: the SwiftUI app and headless entry point.
-- `Tests/FXCoreTests`: the tests.
+- `Sources/FuzzyCore`: the audio engine, devices, DSP, pedals, templates, recorder and session store.
+- `Sources/Fuzzy`: the SwiftUI app and headless entry point.
+- `Tests/FuzzyCoreTests`: the tests.
 
 ## License
 
