@@ -26,8 +26,7 @@ public final class SessionStore {
     private var last: Session?
 
     public static var defaultURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("FXHub/session.json")
+        Storage.supportDir.appendingPathComponent("session.json")
     }
 
     public init(url: URL = SessionStore.defaultURL) {

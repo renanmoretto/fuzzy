@@ -78,8 +78,7 @@ public final class PresetStore {
     public private(set) var user: [Preset] = []
 
     public static var defaultURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("FXHub/presets.json")
+        Storage.supportDir.appendingPathComponent("presets.json")
     }
 
     public init(url: URL = PresetStore.defaultURL) {
