@@ -1,0 +1,50 @@
+{
+  "id": "5A5A0000-0000-0000-0000-000000000003",
+  "name": "Hendrix — Little Wing",
+  "pedals": [
+    {
+      "kind": "overdrive",
+      "enabled": false,
+      "values": {
+        "drive": 0.3,
+        "level": 0.55,
+        "tone": 0.55
+      }
+    },
+    {
+      "kind": "rotary",
+      "values": {
+        "depth": 0.7,
+        "level": 0.5,
+        "speed": 0
+      }
+    },
+    {
+      "kind": "reverb",
+      "values": {
+        "damp": 0.5,
+        "mix": 0.18,
+        "size": 0.5
+      }
+    }
+  ],
+  "amp": {
+    "kind": "amp",
+    "values": {
+      "bass": 0.45,
+      "gain": 0.45,
+      "master": 0.65,
+      "mid": 0.55,
+      "reverb": 0,
+      "treble": 0.6,
+      "voice": 1
+    }
+  },
+  "cabinet": {
+    "kind": "cabinet",
+    "values": {
+      "level": 0.55,
+      "model": 1
+    }
+  }
+}
