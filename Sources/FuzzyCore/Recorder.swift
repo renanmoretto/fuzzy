@@ -75,7 +75,7 @@ public final class Recorder {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd HH.mm.ss"
         let safe = template.map { "/:\\\\".contains($0) ? "-" : $0 }
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Music/FXHub")
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Music/Fuzzy")
         return dir.appendingPathComponent("\(f.string(from: date)) \(String(safe)).m4a")
     }
 }

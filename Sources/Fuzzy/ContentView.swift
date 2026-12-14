@@ -458,7 +458,7 @@ struct RecordButton: View {
             .buttonStyle(.plain)
             .disabled(!model.running)
             .keyboardShortcut("r", modifiers: [])
-            .help(model.running ? (on ? "Stop recording (R)" : "Record to ~/Music/FXHub (R)") : "Start audio to record")
+            .help(model.running ? (on ? "Stop recording (R)" : "Record to ~/Music/Fuzzy (R)") : "Start audio to record")
             .accessibilityLabel(on ? "Stop recording" : "Record")
             if on {
                 Text(String(format: "%d:%02d", Int(meters.recordSeconds) / 60, Int(meters.recordSeconds) % 60))

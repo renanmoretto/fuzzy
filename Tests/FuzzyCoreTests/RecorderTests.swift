@@ -34,5 +34,5 @@ func recorderWritesPlayableM4A(rate sr: Double) throws {
     #expect(url.pathExtension == "m4a")
     #expect(!url.lastPathComponent.contains("/"))
     #expect(!url.lastPathComponent.contains(":"))
-    #expect(url.path.contains("Music/FXHub"))
+    #expect(url.path.contains("Music/Fuzzy"))
 }
