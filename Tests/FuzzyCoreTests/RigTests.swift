@@ -1,6 +1,6 @@
 import Testing
 import Synchronization
-@testable import FXCore
+@testable import FuzzyCore
 
 @Test func chainRunsPedalsInOrder() {
     let c = FXChain()

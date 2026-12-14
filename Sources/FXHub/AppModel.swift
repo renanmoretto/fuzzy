@@ -1,7 +1,7 @@
 import AVFoundation
 import Combine
 import CoreAudio
-import FXCore
+import FuzzyCore
 import Foundation
 import SwiftUI
 

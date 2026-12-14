@@ -1,6 +1,6 @@
 import Testing
 import Darwin
-@testable import FXCore
+@testable import FuzzyCore
 
 @Test(arguments: [44100.0, 48000.0])
 func recorderWritesPlayableM4A(rate sr: Double) throws {

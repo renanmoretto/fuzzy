@@ -1,6 +1,6 @@
 import Testing
 import Darwin
-@testable import FXCore
+@testable import FuzzyCore
 
 private func render(_ preset: Preset, _ input: [Float]) -> [Float] {
     var x = input

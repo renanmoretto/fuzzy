@@ -1,5 +1,5 @@
 import Testing
-@testable import FXCore
+@testable import FuzzyCore
 
 @Test func listsDevicesWithSaneValues() {
     let devices = AudioDevices.all()

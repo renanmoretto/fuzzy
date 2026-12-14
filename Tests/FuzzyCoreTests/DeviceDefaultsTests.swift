@@ -1,6 +1,6 @@
 import Testing
 import CoreAudio
-@testable import FXCore
+@testable import FuzzyCore
 
 private func dev(_ id: UInt32, _ name: String, _ i: Int, _ o: Int, _ t: UInt32) -> AudioDevice {
     AudioDevice(id: id, name: name, inputChannels: i, outputChannels: o, sampleRate: 48000, transport: t)

@@ -1,6 +1,6 @@
 import Testing
 import Darwin
-@testable import FXCore
+@testable import FuzzyCore
 
 private func rotary(fast: Bool, depth: Float = 0.7) -> Rotary {
     let r = Rotary()

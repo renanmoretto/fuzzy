@@ -5,9 +5,9 @@ let package = Package(
     name: "FXHub",
     platforms: [.macOS(.v15)],
     targets: [
-        .target(name: "FXCore"),
-        .executableTarget(name: "FXHub", dependencies: ["FXCore"]),
-        .testTarget(name: "FXCoreTests", dependencies: ["FXCore"]),
+        .target(name: "FuzzyCore"),
+        .executableTarget(name: "FXHub", dependencies: ["FuzzyCore"]),
+        .testTarget(name: "FuzzyCoreTests", dependencies: ["FuzzyCore"]),
     ],
     swiftLanguageModes: [.v5]
 )

@@ -1,6 +1,6 @@
 import Darwin
 import Testing
-@testable import FXCore
+@testable import FuzzyCore
 
 func guitarLike(freq: Double, count: Int, sampleRate: Double = 48000) -> [Float] {
     (0..<count).map { i in

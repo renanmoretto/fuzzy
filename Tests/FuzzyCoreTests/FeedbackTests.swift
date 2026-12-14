@@ -1,6 +1,6 @@
 import Testing
 import Darwin
-@testable import FXCore
+@testable import FuzzyCore
 
 private func note(_ freq: Double, seconds: Double, then silence: Double = 0) -> [Float] {
     let n = Int(seconds * sr)

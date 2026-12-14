@@ -1,6 +1,6 @@
 import AppKit
 import CoreAudio
-import FXCore
+import FuzzyCore
 import Foundation
 import SwiftUI
 

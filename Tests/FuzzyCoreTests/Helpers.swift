@@ -1,5 +1,5 @@
 import Foundation
-@testable import FXCore
+@testable import FuzzyCore
 
 let sr: Double = 48000
 

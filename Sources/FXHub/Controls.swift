@@ -1,5 +1,5 @@
 import AppKit
-import FXCore
+import FuzzyCore
 import SwiftUI
 
 enum Theme {

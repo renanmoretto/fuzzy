@@ -1,5 +1,5 @@
 import Testing
-@testable import FXCore
+@testable import FuzzyCore
 
 @Test func screamerHasMidHump() {
     let make = { () -> Screamer in let s = Screamer(); s.drive = 0.1; s.tone = 0.3; return s }

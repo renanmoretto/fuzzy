@@ -1,5 +1,5 @@
 import CoreAudio
-import FXCore
+import FuzzyCore
 import SwiftUI
 import UniformTypeIdentifiers
 

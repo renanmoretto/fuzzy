@@ -1,6 +1,6 @@
 import Testing
 import Darwin
-@testable import FXCore
+@testable import FuzzyCore
 
 private func amp(_ voice: Float, gain: Float = 0.5) -> Amp {
     let a = Amp()

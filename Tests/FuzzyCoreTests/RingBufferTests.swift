@@ -1,5 +1,5 @@
 import Testing
-@testable import FXCore
+@testable import FuzzyCore
 
 @Test func ringRoundsCapacityToPowerOfTwo() {
     #expect(RingBuffer(capacity: 1000).capacity == 1024)
