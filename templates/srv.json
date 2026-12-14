@@ -1,0 +1,59 @@
+{
+  "id": "5A5A0000-0000-0000-0000-000000000001",
+  "name": "SRV — Texas Blues",
+  "pedals": [
+    {
+      "kind": "wah",
+      "enabled": false,
+      "values": {
+        "level": 0.5,
+        "resonance": 0.65,
+        "sensitivity": 0.55
+      }
+    },
+    {
+      "kind": "fuzz",
+      "enabled": false,
+      "values": {
+        "fuzz": 0.75,
+        "volume": 0.45
+      }
+    },
+    {
+      "kind": "screamer",
+      "values": {
+        "drive": 0.2,
+        "level": 0.75,
+        "tone": 0.55
+      }
+    },
+    {
+      "kind": "vibe",
+      "enabled": false,
+      "values": {
+        "intensity": 0.75,
+        "level": 0.5,
+        "mode": 0,
+        "speed": 1.6
+      }
+    }
+  ],
+  "amp": {
+    "kind": "amp",
+    "values": {
+      "bass": 0.45,
+      "gain": 0.45,
+      "master": 0.55,
+      "mid": 0.6,
+      "reverb": 0.3,
+      "treble": 0.65
+    }
+  },
+  "cabinet": {
+    "kind": "cabinet",
+    "values": {
+      "level": 0.5,
+      "model": 0
+    }
+  }
+}
