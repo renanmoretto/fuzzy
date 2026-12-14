@@ -6,6 +6,9 @@ APP=Fuzzy.app
 rm -rf $APP
 mkdir -p $APP/Contents/MacOS
 cp .build/release/Fuzzy $APP/Contents/MacOS/Fuzzy
+mkdir -p $APP/Contents/Resources/templates
+cp templates/*.json $APP/Contents/Resources/templates/
+echo "bundled $(ls $APP/Contents/Resources/templates | wc -l | tr -d ' ') templates"
 cat > $APP/Contents/Info.plist <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
