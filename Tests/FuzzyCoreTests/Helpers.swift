@@ -48,7 +48,7 @@ func toneGain(_ p: Pedal, freq: Double, amp: Float = 0.01) -> Double {
 }
 
 func tempFileURL() -> URL {
-    URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("fxhub-test-\(UUID()).json")
+    URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("fuzzy-test-\(UUID()).json")
 }
 
 func removeFile(_ url: URL) { try? FileManager.default.removeItem(at: url) }
@@ -65,5 +65,5 @@ func readAudioFile(_ url: URL) throws -> (rate: Double, samples: [Float]) {
 func recorderURL(_ template: String) -> URL { Recorder.defaultURL(template: template) }
 
 func tempM4A() -> URL {
-    FileManager.default.temporaryDirectory.appendingPathComponent("fxhub-rec-\(UUID().uuidString).m4a")
+    FileManager.default.temporaryDirectory.appendingPathComponent("fuzzy-rec-\(UUID().uuidString).m4a")
 }

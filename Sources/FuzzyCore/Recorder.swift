@@ -8,7 +8,7 @@ public final class Recorder {
     private let file: AVAudioFile
     private let source: RingBuffer
     private let format: AVAudioFormat
-    private let queue = DispatchQueue(label: "fxhub.recorder", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "fuzzy.recorder", qos: .userInitiated)
     private var timer: DispatchSourceTimer?
     private let chunk: AVAudioFrameCount = 4096
     private let written = Atomic<Int>(0)

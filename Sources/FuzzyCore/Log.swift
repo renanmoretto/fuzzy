@@ -4,10 +4,10 @@ public enum Log {
     public static let fileURL: URL = {
         let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("FXHub.log")
+        return dir.appendingPathComponent("Fuzzy.log")
     }()
 
-    private static let queue = DispatchQueue(label: "fxhub.log")
+    private static let queue = DispatchQueue(label: "fuzzy.log")
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss.SSS"
