@@ -6,20 +6,20 @@ import UniformTypeIdentifiers
 extension PedalKind {
     var color: Color {
         switch self {
-        case .wah: return Color(red: 0.45, green: 0.25, blue: 0.6)
-        case .fuzz: return Color(red: 0.72, green: 0.16, blue: 0.14)
-        case .screamer: return Color(red: 0.16, green: 0.55, blue: 0.3)
-        case .overdrive: return Color(red: 0.85, green: 0.65, blue: 0.1)
-        case .vibe: return Color(red: 0.22, green: 0.22, blue: 0.26)
-        case .rotary: return Color(red: 0.5, green: 0.17, blue: 0.2)
-        case .feedback: return Color(red: 0.85, green: 0.35, blue: 0.12)
-        case .delay: return Color(red: 0.1, green: 0.5, blue: 0.55)
-        case .spring: return Color(red: 0.5, green: 0.36, blue: 0.22)
-        case .reverb: return Color(red: 0.18, green: 0.35, blue: 0.7)
-        case .gate: return Color(red: 0.4, green: 0.42, blue: 0.45)
-        case .volume: return Color(red: 0.32, green: 0.34, blue: 0.38)
-        case .amp: return Color(red: 0.12, green: 0.12, blue: 0.13)
-        case .cabinet: return Color(red: 0.3, green: 0.22, blue: 0.16)
+        case .wah: return Theme.rgb(0x6B3FA0)
+        case .fuzz: return Theme.rgb(0xB3261E)
+        case .screamer: return Theme.rgb(0x2E7D46)
+        case .overdrive: return Theme.rgb(0xC98A0B)
+        case .vibe: return Theme.rgb(0x4F3D86)
+        case .rotary: return Theme.rgb(0x8A2A3C)
+        case .feedback: return Theme.rgb(0xC4521A)
+        case .delay: return Theme.rgb(0x137A80)
+        case .spring: return Theme.rgb(0x7A5A36)
+        case .reverb: return Theme.rgb(0x2F5AA8)
+        case .gate: return Theme.rgb(0x5C6066)
+        case .volume: return Theme.rgb(0x4A4E55)
+        case .amp: return Theme.rgb(0x2B2B2B)
+        case .cabinet: return Theme.rgb(0x6B4A2E)
         }
     }
 }
@@ -34,7 +34,7 @@ struct MeterBar: View {
             GeometryReader { g in
                 let frac = CGFloat(max(0, min(1, (db + 60) / 60)))
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule().fill(Theme.ink.opacity(0.12))
                     Capsule().fill(db > -1 ? Color.red : db > -12 ? Color.yellow : Color.green).frame(width: g.size.width * frac)
                 }
             }
@@ -67,152 +67,42 @@ struct HealthText: View {
     }
 }
 
-struct RotaryKnob: View {
-    let param: Param
-    let tint: Color
-    let size: CGFloat
-    let onChange: (Float) -> Void
-    let onCommit: () -> Void
-    @State private var dragStart: Float?
+enum BoardMetrics {
+    static let cardWidth: CGFloat = 176
+    static let cardHeight: CGFloat = 262
+    static let gap: CGFloat = 22
+    static let addWidth: CGFloat = 84
+    static let ampHeight: CGFloat = 104
+    static let ampMinWidth: CGFloat = 860
+    static let pad: CGFloat = 24
+    static let minScale: CGFloat = 0.72
+    static let maxScale: CGFloat = 2.2
 
-    private var fraction: Double {
-        Double((param.value - param.range.lowerBound) / (param.range.upperBound - param.range.lowerBound))
-    }
-
-    var body: some View {
-        VStack(spacing: 3) {
-            ZStack {
-                Circle()
-                    .trim(from: 0, to: 0.75)
-                    .stroke(Color.black.opacity(0.35), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(135))
-                Circle()
-                    .trim(from: 0, to: 0.75 * fraction)
-                    .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(135))
-                Circle()
-                    .fill(RadialGradient(colors: [Color(white: 0.32), Color(white: 0.1)], center: .topLeading, startRadius: 1, endRadius: size))
-                    .padding(6)
-                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                Capsule()
-                    .fill(Color.white)
-                    .frame(width: 2.5, height: size * 0.22)
-                    .offset(y: -size * 0.2)
-                    .rotationEffect(.degrees(-135 + 270 * fraction))
-            }
-            .frame(width: size, height: size)
-            .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { g in
-                        if dragStart == nil { dragStart = param.value }
-                        let span = param.range.upperBound - param.range.lowerBound
-                        let delta = Float(-g.translation.height + g.translation.width) / 160 * span
-                        onChange(dragStart! + delta)
-                    }
-                    .onEnded { _ in
-                        dragStart = nil
-                        onCommit()
-                    }
-            )
-            .onTapGesture(count: 2) {
-                onChange(param.defaultValue)
-                onCommit()
-            }
-            .help("\(param.label): drag up/down, double-click to reset")
-            .accessibilityElement()
-            .accessibilityLabel(param.label)
-            .accessibilityValue(param.display)
-            .accessibilityAdjustableAction { dir in
-                let step = (param.range.upperBound - param.range.lowerBound) / 20
-                onChange(param.value + (dir == .increment ? step : -step))
-                onCommit()
-            }
-            Text(param.label.uppercased()).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-            Text(param.display).font(.system(size: 9).monospacedDigit()).foregroundStyle(.white.opacity(0.6))
-        }
+    static func scale(pedals: Int, size: CGSize) -> (scale: CGFloat, scrolls: Bool) {
+        let rowWidth = CGFloat(pedals) * (cardWidth + gap) + addWidth
+        let fitW = (size.width - 2 * pad) / rowWidth
+        let fitH = (size.height - 3 * pad) / (cardHeight + ampHeight)
+        let s = max(minScale, min(maxScale, fitW, fitH))
+        return (s, rowWidth * s > size.width - 2 * pad + 0.5)
     }
 }
 
-struct ChoiceSwitch: View {
-    let param: Param
-    let names: [String]
-    let onChange: (Float) -> Void
-    let onCommit: () -> Void
+struct Connector: View {
+    @Environment(\.boardScale) private var s
 
     var body: some View {
-        VStack(spacing: 3) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 0) { segments }
-                VStack(spacing: 0) { segments }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 5))
-            Text(param.label.uppercased()).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-        }
-    }
-
-    private var segments: some View {
-        ForEach(Array(names.enumerated()), id: \.offset) { i, name in
-            let on = Int(param.value.rounded()) == i
-            Button {
-                onChange(Float(i))
-                onCommit()
-            } label: {
-                Text(name)
-                    .font(.system(size: 9, weight: .semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 6).padding(.vertical, 4)
-                    .frame(maxWidth: .infinity)
-                    .background(on ? Color.white.opacity(0.85) : Color.black.opacity(0.3))
-                    .foregroundStyle(on ? Color.black : Color.white.opacity(0.8))
-            }
-            .buttonStyle(.plain)
-        }
+        Rectangle().fill(Theme.ink).frame(width: BoardMetrics.gap * s, height: 2 * s)
     }
 }
 
-struct ParamControl: View {
-    @ObservedObject var model: AppModel
-    let pedal: Pedal
-    let param: Param
-    let size: CGFloat
+struct FlatCard: ViewModifier {
+    @Environment(\.boardScale) private var s
 
-    var body: some View {
-        if case .choice(let names) = param.style {
-            ChoiceSwitch(param: param, names: names, onChange: { model.set(param, $0) }, onCommit: { model.committed(pedal, param) })
-        } else {
-            RotaryKnob(param: param, tint: .white, size: size, onChange: { model.set(param, $0) }, onCommit: { model.committed(pedal, param) })
-        }
-    }
-}
-
-struct Footswitch: View {
-    let on: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.5)], startPoint: .top, endPoint: .bottom))
-                Circle().fill(Color(white: on ? 0.72 : 0.62)).padding(5)
-            }
-            .frame(width: 38, height: 38)
-            .shadow(color: .black.opacity(0.5), radius: 2, y: 2)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(on ? "Turn off" : "Turn on")
-    }
-}
-
-struct LED: View {
-    let on: Bool
-
-    var body: some View {
-        Circle()
-            .fill(on ? Color.red : Color(red: 0.25, green: 0.05, blue: 0.05))
-            .frame(width: 9, height: 9)
-            .shadow(color: on ? .red : .clear, radius: on ? 5 : 0)
+    func body(content: Content) -> some View {
+        content
+            .background(Theme.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 6 * s))
+            .overlay(RoundedRectangle(cornerRadius: 6 * s).strokeBorder(Theme.ink, lineWidth: Theme.line))
     }
 }
 
@@ -221,57 +111,35 @@ struct PedalCard: View {
     let slot: Rig.Slot
     let index: Int
     let count: Int
+    @Environment(\.boardScale) private var s
     @State private var hovering = false
 
     var body: some View {
         let pedal = slot.pedal
-        let params = pedal.params
-        VStack(spacing: 10) {
-            HStack(spacing: 4) {
-                Button { model.move(slot.id, by: -1) } label: { Image(systemName: "chevron.left") }
-                    .disabled(index == 0).help("Move left")
-                Spacer()
-                LED(on: pedal.enabled)
-                Spacer()
-                Button { model.move(slot.id, by: 1) } label: { Image(systemName: "chevron.right") }
-                    .disabled(index == count - 1).help("Move right")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white.opacity(hovering ? 0.9 : 0.25))
-            .font(.caption.bold())
-
-            LazyVGrid(columns: [GridItem(.fixed(56)), GridItem(.fixed(56))], spacing: 10) {
-                ForEach(params, id: \.key) { p in
-                    ParamControl(model: model, pedal: pedal, param: p, size: 42)
+        let knobs = pedal.params.filter { if case .choice = $0.style { return false } else { return true } }
+        let choices = pedal.params.filter { if case .choice = $0.style { return true } else { return false } }
+        VStack(spacing: 0) {
+            header
+            VStack(spacing: 0) {
+                VStack(spacing: 10 * s) {
+                    ForEach(knobs, id: \.key) { p in
+                        ParamControl(model: model, pedal: pedal, param: p, color: slot.kind.color)
+                    }
+                }
+                .padding(.top, 14 * s)
+                ForEach(choices, id: \.key) { p in
+                    ParamControl(model: model, pedal: pedal, param: p, color: slot.kind.color)
+                        .padding(.top, 12 * s)
                 }
             }
+            .padding(.horizontal, 12 * s)
+            .saturation(pedal.enabled ? 1 : 0)
+            .opacity(pedal.enabled ? 1 : 0.55)
             Spacer(minLength: 0)
-            Text(slot.kind.title.uppercased())
-                .font(.system(size: 11, weight: .heavy))
-                .tracking(1)
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-            Footswitch(on: pedal.enabled) { model.setEnabled(pedal, !pedal.enabled) }
+            footer
         }
-        .padding(10)
-        .frame(width: 140, height: 290)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(LinearGradient(colors: [slot.kind.color.opacity(1), slot.kind.color.opacity(0.75)], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .black.opacity(0.5), radius: 6, y: 4)
-        )
-        .overlay(alignment: .topTrailing) {
-            if hovering {
-                Button { model.remove(slot.id) } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(.white, .black.opacity(0.6))
-                }
-                .buttonStyle(.plain)
-                .offset(x: 6, y: -6)
-                .help("Remove pedal")
-            }
-        }
-        .opacity(pedal.enabled ? 1 : 0.8)
+        .frame(width: BoardMetrics.cardWidth * s, height: BoardMetrics.cardHeight * s)
+        .modifier(FlatCard())
         .onHover { hovering = $0 }
         .contextMenu {
             Button(pedal.enabled ? "Turn Off" : "Turn On") { model.setEnabled(pedal, !pedal.enabled) }
@@ -281,35 +149,88 @@ struct PedalCard: View {
             Divider()
             Button("Remove", role: .destructive) { model.remove(slot.id) }
         }
-        .draggable(slot.id.uuidString)
         .dropDestination(for: String.self) { items, _ in
-            guard let s = items.first, let id = UUID(uuidString: s), id != slot.id else { return false }
+            guard let str = items.first, let id = UUID(uuidString: str), id != slot.id else { return false }
+            Log.info("pedal drop \(str) onto index \(index)")
             model.move(id, to: index)
             return true
         }
     }
+
+    private var header: some View {
+        let pedal = slot.pedal
+        return HStack(spacing: 6 * s) {
+            Text(slot.kind.title.uppercased())
+                .font(Theme.mono(12 * s, .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4 * s)
+            Circle()
+                .fill(pedal.enabled ? Color.white : Color.white.opacity(0.3))
+                .frame(width: 8 * s, height: 8 * s)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 10 * s)
+        .frame(height: 32 * s)
+        .background(slot.kind.color.saturation(pedal.enabled ? 1 : 0.15))
+        .contentShape(Rectangle())
+        .draggable(slot.id.uuidString)
+        .help("Drag the title to reorder")
+    }
+
+    private var footer: some View {
+        let pedal = slot.pedal
+        return HStack(spacing: 8 * s) {
+            Group {
+                Button { model.move(slot.id, by: -1) } label: { Image(systemName: "chevron.left") }
+                    .disabled(index == 0).help("Move left").accessibilityLabel("Move left")
+                Button { model.move(slot.id, by: 1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(index == count - 1).help("Move right").accessibilityLabel("Move right")
+            }
+            .frame(width: 14 * s)
+            Spacer(minLength: 0)
+            OnButton(on: pedal.enabled) { model.setEnabled(pedal, !pedal.enabled) }
+            Spacer(minLength: 0)
+            Group {
+                Button { model.reset(pedal) } label: { Image(systemName: "arrow.counterclockwise") }
+                    .help("Reset knobs").accessibilityLabel("Reset knobs")
+                Button { model.remove(slot.id) } label: { Image(systemName: "trash") }
+                    .help("Remove pedal").accessibilityLabel("Remove pedal")
+            }
+            .frame(width: 14 * s)
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 11 * s, weight: .medium))
+        .foregroundStyle(Theme.ink.opacity(hovering ? 0.9 : 0.35))
+        .padding(.horizontal, 12 * s)
+        .padding(.bottom, 12 * s)
+    }
 }
 
-struct AddPedalCard: View {
+struct AddPedalButton: View {
     @ObservedObject var model: AppModel
+    @Environment(\.boardScale) private var s
+    @State private var hovering = false
 
     var body: some View {
-        Menu {
-            ForEach(PedalKind.boardKinds) { kind in
-                Button(kind.title) { model.add(kind) }
-            }
+        Button {
+            Log.info("add pedal menu opened")
+            PopMenu.show(PedalKind.boardKinds.map { kind in (kind.title, kind.color, { model.add(kind) }) })
         } label: {
-            VStack(spacing: 8) {
-                Image(systemName: "plus").font(.system(size: 28, weight: .light))
-                Text("Add pedal").font(.caption)
+            VStack(spacing: 2 * s) {
+                Text("+ Add")
+                Text("pedal")
             }
-            .foregroundStyle(.secondary)
-            .frame(width: 120, height: 290)
-            .background(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+            .font(Theme.mono(12 * s))
+            .foregroundStyle(Theme.ink)
+            .frame(width: BoardMetrics.addWidth * s, height: 52 * s)
+            .background(RoundedRectangle(cornerRadius: 8 * s).fill(hovering ? Theme.panel : Theme.field))
+            .overlay(RoundedRectangle(cornerRadius: 8 * s).strokeBorder(Theme.ink, style: StrokeStyle(lineWidth: Theme.line, dash: [4 * s, 3 * s])))
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Add a pedal to the end of the chain")
     }
 }
 
@@ -317,32 +238,38 @@ struct AmpPanel: View {
     @ObservedObject var model: AppModel
     let pedal: Pedal
     let kind: PedalKind
-    let width: CGFloat
+    var segmentWidth: CGFloat = 78
+    @Environment(\.boardScale) private var s
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(kind.title.uppercased()).font(.system(size: 12, weight: .heavy)).tracking(2).foregroundStyle(.white)
-                Spacer()
-                LED(on: pedal.enabled)
-                Toggle("", isOn: Binding(get: { pedal.enabled }, set: { model.setEnabled(pedal, $0) }))
-                    .toggleStyle(.switch).labelsHidden().controlSize(.mini)
+        let knobs = pedal.params.filter { if case .choice = $0.style { return false } else { return true } }
+        let choices = pedal.params.filter { if case .choice = $0.style { return true } else { return false } }
+        VStack(alignment: .leading, spacing: 12 * s) {
+            HStack(spacing: 12 * s) {
+                Text(kind.title.uppercased())
+                    .font(Theme.mono(13 * s, .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                ForEach(choices, id: \.key) { p in
+                    if case .choice(let names) = p.style {
+                        Segmented(param: p, names: names, onChange: { model.set(p, $0) }, onCommit: { model.committed(pedal, p) }, showLabel: false)
+                            .frame(width: CGFloat(names.count) * segmentWidth * s)
+                    }
+                }
+                Spacer(minLength: 0)
+                OnButton(on: pedal.enabled) { model.setEnabled(pedal, !pedal.enabled) }
             }
-            HStack(spacing: 14) {
-                ForEach(pedal.params, id: \.key) { p in
-                    ParamControl(model: model, pedal: pedal, param: p, size: 46).frame(minWidth: 56)
+            HStack(spacing: 18 * s) {
+                ForEach(knobs, id: \.key) { p in
+                    ParamControl(model: model, pedal: pedal, param: p, color: Theme.ink)
                 }
             }
-            .opacity(pedal.enabled ? 1 : 0.4)
+            .opacity(pedal.enabled ? 1 : 0.45)
         }
-        .padding(14)
-        .frame(width: width, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(LinearGradient(colors: [kind.color.opacity(0.95), kind.color], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.6).opacity(0.35), lineWidth: 1))
-                .shadow(color: .black.opacity(0.5), radius: 6, y: 4)
-        )
+        .padding(14 * s)
+        .frame(height: BoardMetrics.ampHeight * s)
+        .modifier(FlatCard())
         .contextMenu { Button("Reset Knobs") { model.reset(pedal) } }
     }
 }
@@ -366,7 +293,7 @@ struct TunerView: View {
                 ZStack {
                     ForEach(-5...5, id: \.self) { i in
                         Rectangle()
-                            .fill(i == 0 ? Color.green : Color.white.opacity(0.3))
+                            .fill(i == 0 ? Theme.green : Theme.ink.opacity(0.35))
                             .frame(width: i == 0 ? 3 : 1.5, height: i == 0 ? 36 : i % 5 == 0 ? 26 : 16)
                             .position(x: w / 2 + CGFloat(i) * w / 10, y: 20)
                     }
@@ -434,7 +361,9 @@ struct DeviceBar: View {
         }
         .controlSize(.small)
         .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .padding(.top, 2)
+        .padding(.bottom, 8)
+        .background(Theme.panel)
     }
 }
 
@@ -553,12 +482,13 @@ struct ContentView: View {
     @State private var newName = ""
     @State private var pendingSwitch: Preset?
     @State private var showUnsaved = false
+    @AppStorage("darkTheme") private var darkTheme = false
 
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            Divider()
             DeviceBar(model: model)
+            Rectangle().fill(Theme.ink).frame(height: Theme.line)
             if model.tuning {
                 TunerView(tuner: model.tunerModel, running: model.running)
             } else {
@@ -566,8 +496,8 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 980, minHeight: 680)
-        .background(Color(white: 0.11))
-        .preferredColorScheme(.dark)
+        .background(Theme.background)
+        .preferredColorScheme(darkTheme ? .dark : .light)
         .sheet(item: $nameSheet, onDismiss: { pendingSwitch = nil }) { nameSheetView($0) }
         .confirmationDialog("Delete \"\(model.current.name)\"?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { model.deleteCurrent() }
@@ -645,9 +575,10 @@ struct ContentView: View {
             Button { model.running ? model.stop() : model.start() } label: {
                 Image(systemName: "power")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(model.running ? Color.green : Color.secondary)
+                    .foregroundStyle(model.running ? Color.white : Theme.ink)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+                    .background(Circle().fill(model.running ? Theme.green : Theme.field))
+                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.line))
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.space, modifiers: [])
@@ -682,6 +613,15 @@ struct ContentView: View {
 
             MeterStack(meters: model.meters)
 
+            Button {
+                darkTheme.toggle()
+                Log.info("theme -> \(darkTheme ? "dark" : "light")")
+            } label: { Image(systemName: darkTheme ? "sun.max.fill" : "moon.fill") }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help(darkTheme ? "Light theme" : "Dark theme")
+                .accessibilityLabel(darkTheme ? "Switch to light theme" : "Switch to dark theme")
+
             Button { showSettings.toggle() } label: { Image(systemName: "gearshape.fill") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
@@ -691,37 +631,47 @@ struct ContentView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color(white: 0.15))
+        .background(Theme.panel)
     }
 
     private var board: some View {
-        let slots = model.rig.slots
-        return VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 14) {
-                    Image(systemName: "guitars").font(.title2).foregroundStyle(.tertiary)
-                    ForEach(Array(slots.enumerated()), id: \.element.id) { i, slot in
-                        PedalCard(model: model, slot: slot, index: i, count: slots.count)
-                        Image(systemName: "arrow.right").foregroundStyle(.tertiary)
+        GeometryReader { geo in
+            let slots = model.rig.slots
+            let fit = BoardMetrics.scale(pedals: slots.count, size: geo.size)
+            let ampScale = max(BoardMetrics.minScale, min(fit.scale, (geo.size.width - 2 * BoardMetrics.pad) / BoardMetrics.ampMinWidth))
+            VStack(spacing: 0) {
+                Spacer(minLength: BoardMetrics.pad)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 0) {
+                        ForEach(Array(slots.enumerated()), id: \.element.id) { i, slot in
+                            if i > 0 { Connector() }
+                            PedalCard(model: model, slot: slot, index: i, count: slots.count)
+                        }
+                        if !slots.isEmpty { Connector() }
+                        AddPedalButton(model: model)
                     }
-                    AddPedalCard(model: model)
+                    .padding(.horizontal, BoardMetrics.pad)
+                    .frame(minWidth: geo.size.width)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 18)
+                .scrollIndicators(fit.scrolls ? .visible : .never)
+                .frame(height: BoardMetrics.cardHeight * fit.scale + (fit.scrolls ? 14 : 0))
+                .environment(\.boardScale, fit.scale)
+                Spacer(minLength: BoardMetrics.pad)
+                HStack(spacing: 14 * ampScale) {
+                    AmpPanel(model: model, pedal: model.rig.amp, kind: .amp)
+                    AmpPanel(model: model, pedal: model.rig.cabinet, kind: .cabinet, segmentWidth: 50)
+                        .frame(width: 290 * ampScale)
+                }
+                .padding(.horizontal, BoardMetrics.pad)
+                .padding(.bottom, BoardMetrics.pad)
+                .environment(\.boardScale, ampScale)
             }
-            .frame(maxHeight: .infinity)
-
-            HStack(spacing: 14) {
-                Image(systemName: "arrow.right").foregroundStyle(.tertiary)
-                AmpPanel(model: model, pedal: model.rig.amp, kind: .amp, width: 600)
-                Image(systemName: "arrow.right").foregroundStyle(.tertiary)
-                AmpPanel(model: model, pedal: model.rig.cabinet, kind: .cabinet, width: 220)
-                Image(systemName: "speaker.wave.3.fill").font(.title2).foregroundStyle(.tertiary)
-                Spacer(minLength: 0)
+            .onChange(of: "\(slots.count)|\(Int(fit.scale * 20))|\(fit.scrolls)", initial: true) {
+                Log.info(String(format: "board layout pedals=%d scale=%.2f amp=%.2f scroll=%@ size=%.0fx%.0f",
+                                slots.count, fit.scale, ampScale, fit.scrolls ? "yes" : "no", geo.size.width, geo.size.height))
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 18)
         }
+        .background(Theme.background)
     }
 
     private func nameSheetView(_ kind: NameSheet) -> some View {
