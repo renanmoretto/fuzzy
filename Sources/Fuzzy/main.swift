@@ -27,7 +27,11 @@ if args.contains("--headless") {
     let buffer = value("--buffer").flatMap { Int($0) } ?? 64
     let engine = AudioEngine()
     let rig = Rig(chain: engine.chain)
-    let preset = Templates.builtIn.first { $0.name.lowercased().hasPrefix((value("--preset") ?? "srv").lowercased()) } ?? Templates.srv
+    let prefix = value("--preset")?.lowercased() ?? "srv"
+    // Keep the original SRV shortcut even when another SRV template sorts first.
+    let preset = prefix == "srv" ? Templates.srv : Templates.builtIn.first {
+        $0.name.lowercased().hasPrefix(prefix)
+    } ?? Templates.srv
     rig.load(preset)
     for s in rig.slots { s.pedal.enabled = args.contains("--all-on") || s.pedal.enabled }
     engine.chain.master.db = Float(value("--volume") ?? "-60") ?? -60

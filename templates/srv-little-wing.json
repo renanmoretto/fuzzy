@@ -1,0 +1,42 @@
+{
+  "id": "5A5A0000-0000-0000-0000-000000000005",
+  "name": "SRV — Little Wing",
+  "pedals": [
+    {
+      "kind": "overdrive",
+      "enabled": false,
+      "values": {
+        "drive": 0.24,
+        "level": 0.68,
+        "tone": 0.57
+      }
+    },
+    {
+      "kind": "reverb",
+      "values": {
+        "damp": 0.48,
+        "mix": 0.17,
+        "size": 0.79
+      }
+    }
+  ],
+  "amp": {
+    "kind": "amp",
+    "values": {
+      "bass": 0.47,
+      "gain": 0.34,
+      "master": 0.43,
+      "mid": 0.86,
+      "reverb": 0.04,
+      "treble": 0.68,
+      "voice": 0
+    }
+  },
+  "cabinet": {
+    "kind": "cabinet",
+    "values": {
+      "level": 0.5,
+      "model": 2
+    }
+  }
+}

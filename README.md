@@ -9,8 +9,8 @@ A low-latency guitar effects app for macOS. Plug in a USB audio interface, open 
 - **Pedalboard**: add, remove, reorder, and switch pedals on or off.
   - Envelope Wah, Germanium Fuzz, Green Screamer, Overdrive, Vibe
   - Rotary Speaker, Feedback, Delay, Spring Reverb, Hall Reverb, Noise Gate, Volume
-- **Amp and cab**: Blackface or Plexi amp voice, into a 4x10 or 4x12 cabinet.
-- **Templates**: SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
+- **Amp and cab**: Blackface or Plexi amp voice, with 4x10, 4x12 and Texas cabinet options.
+- **Templates**: SRV — Little Wing, SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
 - **Tuner**: a chromatic tuner that mutes the output while you tune.
 - **Recording**: saves the processed sound to `.m4a` (AAC) in `~/Music/Fuzzy`.
 - **Session restore**: reopens with the same board, knobs, volume and devices you had when you quit.
@@ -34,6 +34,14 @@ To quit from the terminal and still save your session:
 ```bash
 osascript -e 'quit app "Fuzzy"'
 ```
+
+## Playing SRV — Little Wing
+
+Start on the neck pickup with the guitar tone open. To play along with the recording, tune down a half step (E♭ A♭ D♭ G♭ B♭ E♭). The Texas cabinet keeps the low mids full and emphasizes pick attack around 3.3 kHz.
+
+1. Leave Overdrive off. With the guitar volume at 10, set the interface gain so hard strums just turn the **IN** meter yellow. Keep it out of the red.
+2. Roll the guitar volume back to 6–7 for the clean intro. Turn up to 10 and dig in for grit. If it breaks up too early, lower the amp Gain from 3.4. Raise it if hard attacks stay clean.
+3. Switch on Overdrive for more sustain on leads. Use the app's output volume to set listening level without changing the breakup.
 
 ## Shortcuts
 
@@ -60,6 +68,7 @@ Runs the engine without a window and logs latency and CPU stats. Useful for chec
 ```bash
 .build/release/Fuzzy --list
 .build/release/Fuzzy --headless 10 --buffer 32 --preset srv --all-on
+.build/release/Fuzzy --headless 10 --buffer 32 --preset "SRV — Little Wing"
 ```
 
 `--list` prints each audio device's ID. Use those IDs with `--in` and `--out`.
@@ -100,7 +109,7 @@ Each file in `templates/` is one built-in template. `build.sh` bundles them into
 - `id` must be unique.
 - `kind` is the pedal's type: `wah`, `fuzz`, `screamer`, `overdrive`, `vibe`, `rotary`, `feedback`, `delay`, `spring`, `reverb`, `gate`, `volume`.
 - `enabled` defaults to `true`. Knobs left out of `values` keep their default.
-- Most values are knob positions from 0 to 1. Choices are an index, for example `voice` 0 is Blackface and 1 is Plexi.
+- Most values are knob positions from 0 to 1. Amp `voice` is 0 for Blackface or 1 for Plexi. Cabinet `model` is 0 for 4x10, 1 for 4x12 or 2 for Texas.
 
 ## License
 

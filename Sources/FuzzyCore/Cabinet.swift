@@ -6,7 +6,7 @@ public final class Cabinet: Pedal {
     public var model: Float = 0
     public var level: Float = 0.5
 
-    public static let models = ["4x10", "4x12"]
+    public static let models = ["4x10", "4x12", "Texas"]
 
     private var sampleRate: Double = 48000
     private var hp = Biquad()
@@ -20,7 +20,7 @@ public final class Cabinet: Pedal {
     public init() {}
 
     public var params: [Param] {
-        [Param(self, \.model, "model", "Model", 0...1, 0, .choice(Cabinet.models)),
+        [Param(self, \.model, "model", "Model", 0...Float(Cabinet.models.count - 1), 0, .choice(Cabinet.models)),
          Param(self, \.level, "level", "Level", 0...1, 0.5)]
     }
 
@@ -43,6 +43,14 @@ public final class Cabinet: Pedal {
             presence.peaking(1900, q: 1.2, gainDB: 3.5, sampleRate: sr)
             lp1.lowpass(5600, q: 0.7, sampleRate: sr)
             lp2.lowpass(6200, q: 0.9, sampleRate: sr)
+        } else if m == 2 {
+            // Keep the low mids full and put the pick attack above the upper-mid dip.
+            hp.highpass(90, q: 0.75, sampleRate: sr)
+            thump.peaking(320, q: 0.75, gainDB: 2, sampleRate: sr)
+            boxy.peaking(1650, q: 1.0, gainDB: -4.5, sampleRate: sr)
+            presence.peaking(3300, q: 1.6, gainDB: 4.5, sampleRate: sr)
+            lp1.lowpass(5400, q: 0.7, sampleRate: sr)
+            lp2.lowpass(6000, q: 1.0, sampleRate: sr)
         } else {
             hp.highpass(70, q: 0.9, sampleRate: sr)
             thump.peaking(100, q: 1.5, gainDB: 4.5, sampleRate: sr)

@@ -89,7 +89,7 @@ import Testing
     #expect(thd(1) > thd(0) * 3)
 }
 
-@Test(arguments: [Float(0), 1])
+@Test(arguments: Cabinet.models.indices.map { Float($0) })
 func cabinetRollsOffHighs(model: Float) {
     let make = { () -> Cabinet in let c = Cabinet(); c.model = model; return c }
     let mid = toneGain(make(), freq: 1000)
@@ -98,6 +98,16 @@ func cabinetRollsOffHighs(model: Float) {
     #expect(mid > 0.5)
     #expect(fizz < mid * 0.1)
     #expect(sub < mid * 0.3)
+}
+
+@Test func texasCabinetKeepsBodyAndPickAttack() throws {
+    let cab = Cabinet()
+    let model = try #require(Cabinet.models.firstIndex(of: "Texas"))
+    cab.apply(["model": Float(model)])
+    #expect(cab.param("model")?.display == "Texas")
+    let upperMid = toneGain(cab, freq: 1600)
+    #expect(toneGain(cab, freq: 320) > upperMid * 1.5)
+    #expect(toneGain(cab, freq: 3300) > upperMid * 2)
 }
 
 @Test func everyPedalKindHasParamsAndSurvivesSilenceAndLoud() {

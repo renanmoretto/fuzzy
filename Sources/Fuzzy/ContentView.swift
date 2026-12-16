@@ -73,7 +73,7 @@ enum BoardMetrics {
     static let gap: CGFloat = 22
     static let addWidth: CGFloat = 84
     static let ampHeight: CGFloat = 104
-    static let ampMinWidth: CGFloat = 860
+    static let ampMinWidth: CGFloat = 910
     static let pad: CGFloat = 24
     static let minScale: CGFloat = 0.72
     static let maxScale: CGFloat = 2.2
@@ -660,7 +660,7 @@ struct ContentView: View {
                 HStack(spacing: 14 * ampScale) {
                     AmpPanel(model: model, pedal: model.rig.amp, kind: .amp)
                     AmpPanel(model: model, pedal: model.rig.cabinet, kind: .cabinet, segmentWidth: 50)
-                        .frame(width: 290 * ampScale)
+                        .frame(width: 340 * ampScale)
                 }
                 .padding(.horizontal, BoardMetrics.pad)
                 .padding(.bottom, BoardMetrics.pad)
