@@ -2,6 +2,8 @@
 
 A low-latency guitar effects app for macOS. Plug a USB audio interface into your Mac, open Fuzzy and play. No drivers, no plugins.
 
+![Fuzzy](docs/screenshot.png)
+
 ## Features
 
 - **Low latency**: about 7 ms round trip on an Apple Silicon MacBook Air.
