@@ -49,3 +49,15 @@ func micDistanceAddsEarlyReflectionsWithoutDelayingAttack(rate: Double) {
     #expect(gain(1, 0) > gain(1, 1) * 2)
     #expect(gain(1, 0) > gain(2, 0) * 1.5)
 }
+
+@Test func micTemplateSurvivesRigSnapshotAndBlockSizeChanges() throws {
+    let preset = try #require(Templates.builtIn.first { $0.name == "Fender — Texas Glass Mic" })
+    let rig = Rig(chain: FXChain())
+    rig.load(preset)
+    #expect(rig.cabinet.param("mic")?.display == "Dynamic")
+    let snapshot = rig.snapshot(name: preset.name)
+    let input = sine(freq: 440, amp: 0.1, count: 12000)
+    let live = run(prepared(rig.cabinet), input, block: 64)
+    let offline = run(prepared(snapshot.cabinet.makePedal()), input, block: 512)
+    #expect(live == offline)
+}

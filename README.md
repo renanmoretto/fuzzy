@@ -33,6 +33,7 @@ Allow microphone access on first launch so Fuzzy can hear your interface. macOS 
 
 - **Fender — Super Reverb**: neck pickup, guitar volume and tone open. Gain sets the breakup, Reverb the spring.
 - **Fender — Texas Glass** blends a low-drive Green Screamer with the clean signal into a Super Reverb and open-back 2x12. Start on the neck pickup. Lower the first Volume pedal for cleaner attacks or raise the Screamer Mix for more bite.
+- **Fender — Texas Glass Mic** uses a dynamic mic slightly off-center and less input boost for a softer attack.
 - **SRV — Little Wing**: neck pickup, tone open. Guitar volume at 6–7 for clean, 10 for grit. Turn on Overdrive for leads.
 - **SRV — Texas Blues**, **Hendrix — Little Wing** and **Clean Amp**.
 
