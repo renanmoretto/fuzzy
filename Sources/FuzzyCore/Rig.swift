@@ -8,8 +8,8 @@ public final class Rig {
     }
 
     public let chain: FXChain
-    public let amp = Amp()
-    public let cabinet = Cabinet()
+    public private(set) var amp = Amp()
+    public private(set) var cabinet = Cabinet()
     public private(set) var slots: [Slot] = []
     private var ampID = UUID()
     private var cabinetID = UUID()
@@ -22,11 +22,11 @@ public final class Rig {
         slots = preset.pedals.map { Slot(id: $0.id, kind: $0.kind, pedal: $0.makePedal()) }
         ampID = preset.amp.id
         cabinetID = preset.cabinet.id
+        amp = Amp()
         amp.enabled = preset.amp.enabled
-        amp.resetToDefaults()
         amp.apply(preset.amp.values)
+        cabinet = Cabinet()
         cabinet.enabled = preset.cabinet.enabled
-        cabinet.resetToDefaults()
         cabinet.apply(preset.cabinet.values)
         Log.info("rig load '\(preset.name)' pedals=\(slots.count)")
         commit()

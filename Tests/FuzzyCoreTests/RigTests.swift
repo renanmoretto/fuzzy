@@ -113,3 +113,16 @@ import Synchronization
     #expect(restored.slots.last?.kind == .delay)
     #expect(abs(restored.slots[2].pedal.param("drive")!.value - 0.9) < 1e-6)
 }
+
+@Test func templateSwitchResetsAmpAndCabinetTails() {
+    let chain = FXChain()
+    let rig = Rig(chain: chain)
+    rig.load(Templates.littleWing)
+    var samples = sine(freq: 220, amp: 0.2, count: 4096)
+    chain.process(&samples, count: samples.count)
+    #expect(peakOf(samples) > 0.01)
+    rig.load(Templates.srv)
+    var quiet = [Float](repeating: 0, count: 4096)
+    chain.process(&quiet, count: quiet.count)
+    #expect(peakOf(quiet) < 0.00001)
+}
