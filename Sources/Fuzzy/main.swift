@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreAudio
 import FuzzyCore
 import Foundation
@@ -68,6 +69,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    private var pendingExport: AnyCancellable?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard model.exporting else { return .terminateNow }
+        pendingExport = model.$exporting.first(where: { !$0 }).receive(on: DispatchQueue.main).sink { _ in
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         model.shutdown()

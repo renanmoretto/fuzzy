@@ -409,6 +409,13 @@ struct DeviceBar: View {
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                 .padding(.leading, 6)
             Spacer(minLength: 8)
+            Toggle(isOn: $model.reampOpen) {
+                Label("Reamp", systemImage: "waveform")
+            }
+            .toggleStyle(.button)
+            .fixedSize()
+            .disabled(model.tuning || model.recorder != nil)
+            .help("Record a dry take and loop it through your board")
             HealthText(meters: model.meters)
             if model.bypass { Text("BYPASSED").font(.caption.bold()).foregroundStyle(.orange) }
         }
@@ -510,7 +517,7 @@ struct RecordButton: View {
                     .foregroundStyle(on ? Color.red : model.running ? Color.primary : Color.secondary)
             }
             .buttonStyle(.plain)
-            .disabled(!model.running)
+            .disabled(!model.running || model.loop != nil || model.loadingTake || model.tuning)
             .keyboardShortcut("r", modifiers: [])
             .help(model.running ? (on ? "Stop recording (R)" : "Record to ~/Music/Fuzzy (R)") : "Start audio to record")
             .accessibilityLabel(on ? "Stop recording" : "Record")
@@ -529,7 +536,7 @@ struct RecordButton: View {
                     Text("Recording").font(.headline)
                     Toggle("Include Mac Audio", isOn: $model.includeMacAudio)
                         .disabled(on)
-                    Text("Mix your guitar with sound from other apps, including notifications, in one stereo file.")
+                    Text("Record includes Mac sound in the mix. Record Dry saves it separately for loop playback. Both capture notifications too.")
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if model.includeMacAudio {
@@ -538,7 +545,7 @@ struct RecordButton: View {
                                 .disabled(on)
                             Text(String(format: "%.0f dB", model.macAudioDB)).monospacedDigit()
                         }
-                        Text("Affects the recording only.").font(.caption).foregroundStyle(.secondary)
+                        Text("Sets the mix level for recordings and loop playback.").font(.caption).foregroundStyle(.secondary)
                         if on {
                             Label(meters.macAudioDetected ? "Mac audio detected" : "Waiting for Mac audio",
                                   systemImage: meters.macAudioDetected ? "checkmark.circle" : "waveform")
@@ -587,6 +594,10 @@ struct ContentView: View {
             if model.tuning {
                 TunerView(tuner: model.tunerModel, running: model.running)
             } else {
+                if model.reampOpen {
+                    ReampPanel(model: model, meters: model.meters)
+                    Divider()
+                }
                 board
             }
         }
@@ -693,6 +704,7 @@ struct ContentView: View {
                 Label("Tuner", systemImage: "tuningfork")
             }
             .toggleStyle(.button)
+            .disabled(model.recorder != nil)
             .keyboardShortcut("t", modifiers: [])
             .help("Tuner (T). Mutes output while open.")
 

@@ -10,6 +10,7 @@ final class Meters: ObservableObject {
     @Published var output: Float = -120
     @Published var cpu: Double = 0
     @Published var problems = 0
+    @Published var playhead = 0
     @Published var recordSeconds: Double = 0
     @Published var macAudioDetected = false
 }
@@ -32,7 +33,17 @@ final class AppModel: ObservableObject {
     private var autosave: AnyCancellable?
     @Published var recorder: Recorder?
     @Published var includeMacAudio = false
-    @Published var macAudioDB: Float = -6
+    @Published var macAudioDB: Float = -6 { didSet { loop?.backingGain = playbackGain } }
+    @Published var reampOpen = false { didSet { if !reampOpen { stopLoop() } } }
+    @Published private(set) var take: ReampTake?
+    @Published private(set) var loadingTake = false
+    @Published private(set) var exporting = false
+    @Published private(set) var loop: ReampLoop?
+    @Published var selection = 0..<0 { didSet { loop?.select(selection) } }
+    @Published var dryPreview = false { didSet { loop?.dry = dryPreview } }
+    @Published var playBacking = true { didSet { loop?.backingGain = playbackGain } }
+    private var playbackGain: Float { playBacking ? dbToGain(macAudioDB) : 0 }
+
     @Published var recordingWarning: String?
     @Published var lastRecording: URL?
     let meters = Meters()
@@ -189,6 +200,7 @@ final class AppModel: ObservableObject {
     }
 
     func start() {
+        stopLoop()
         stopRecording()
         do {
             try engine.start(EngineConfig(input: inputID, output: outputID, inputChannel: inputChannel, bufferFrames: bufferFrames))
@@ -204,6 +216,7 @@ final class AppModel: ObservableObject {
     }
 
     func stop() {
+        stopLoop()
         stopRecording()
         engine.stop()
         running = false
@@ -215,6 +228,7 @@ final class AppModel: ObservableObject {
             if meters.input > -120 { meters.input = -120; meters.output = -120 }
             return
         }
+        if let loop { meters.playhead = loop.position }
         if let r = recorder {
             meters.recordSeconds = r.seconds
             meters.macAudioDetected = r.macAudioDetected
@@ -237,13 +251,13 @@ final class AppModel: ObservableObject {
         recorder == nil ? startRecording() : stopRecording()
     }
 
-    func startRecording() {
-        guard running, recorder == nil else { return }
-        let url = Recorder.defaultURL(template: current.name)
+    func startRecording(dry: Bool = false) {
+        guard running, recorder == nil, loop == nil, !loadingTake, !tuning else { return }
+        let url = dry ? Recorder.wavURL(template: current.name, dry: true) : Recorder.defaultURL(template: current.name)
         do {
-            let r = try Recorder(url: url, engine: engine, macAudioDB: includeMacAudio ? macAudioDB : nil)
+            let r = try Recorder(url: url, engine: engine, macAudioDB: includeMacAudio ? macAudioDB : nil, dry: dry)
             r.start()
-            engine.startRecording(dry: false)
+            engine.startRecording(dry: dry)
             meters.recordSeconds = 0
             meters.macAudioDetected = false
             recorder = r
@@ -263,8 +277,15 @@ final class AppModel: ObservableObject {
         let secs = r.stop()
         recorder = nil
         lastRecording = r.url
-        if includeMacAudio && !r.macAudioDetected {
+        if r.failed || r.framesWritten == 0 {
+            recordingWarning = "Couldn’t save a complete take. Check available disk space and try again."
+        } else if engine.recordDrops > 0 {
+            recordingWarning = "The recording dropped \(engine.recordDrops) samples. Check the take for gaps."
+        } else if includeMacAudio && !r.macAudioDetected {
             recordingWarning = "No Mac audio was detected in this take. Check that your backing track is playing.\n\n" + macAudioHelp
+        }
+        if r.dry && !r.failed && r.framesWritten > 0 {
+            openTake(r.url)
         }
         Log.info(String(format: "recording saved %@ seconds=%.1f drops=%d", r.url.path, secs, engine.recordDrops))
     }
@@ -381,6 +402,7 @@ final class AppModel: ObservableObject {
 
     private func tuningChanged(_ old: Bool) {
         guard old != tuning else { return }
+        if tuning { stopLoop() }
         engine.tuning = tuning
         Log.info("tuner \(tuning ? "on (output muted)" : "off")")
         tunerTimer?.invalidate()
@@ -402,6 +424,86 @@ final class AppModel: ObservableObject {
         if note != lastTunerNote {
             lastTunerNote = note
             if let r { Log.info(String(format: "tuner %@%d %.1f Hz %+.0f cents", r.note, r.octave, r.frequency, r.cents)) }
+        }
+    }
+}
+
+extension AppModel {
+    func openTake(_ url: URL) {
+        guard recorder == nil, !loadingTake else { return }
+        stopLoop()
+        loadingTake = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try ReampTake(url: url) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.loadingTake = false
+                switch result {
+                case .success(let take):
+                    self.take = take
+                    self.selection = 0..<take.count
+                    self.dryPreview = false
+                    self.playBacking = take.hasBacking
+                    self.meters.playhead = 0
+                    Log.info(String(format: "reamp take opened %@ frames=%d rate=%.0f backing=%@", url.path, take.count, take.rate, take.hasBacking ? "yes" : "no"))
+                case .failure(let error):
+                    Log.error("reamp take open failed \(url.path): \(error.localizedDescription)")
+                    self.recordingWarning = "Couldn’t open the take. \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+    func toggleLoop() {
+        if loop != nil { stopLoop(); return }
+        guard let take, !loadingTake, running, recorder == nil, !tuning else { return }
+        do {
+            let player = try ReampLoop(take: take, range: selection, outputRate: engine.sampleRate)
+            player.dry = dryPreview
+            player.backingGain = playbackGain
+            meters.playhead = selection.lowerBound
+            loop = player
+            engine.play(player)
+            Log.info("reamp loop start range=\(selection.lowerBound)..<\(selection.upperBound) dry=\(dryPreview)")
+        } catch {
+            Log.error("reamp loop failed: \(error.localizedDescription)")
+            recordingWarning = error.localizedDescription
+        }
+    }
+
+    func stopLoop() {
+        guard loop != nil else { return }
+        engine.stopTransport()
+        loop = nil
+        Log.info("reamp loop stop")
+    }
+
+    func exportLoop() {
+        guard let take, !exporting, !loadingTake, recorder == nil, !bypass else { return }
+        let board = rig.snapshot(name: current.name)
+        let url = Recorder.wavURL(template: board.name, dry: false)
+        let range = selection
+        let level = masterDB
+        let backing = playbackGain
+        exporting = true
+        Log.info("reamp export start \(url.path) range=\(range.lowerBound)..<\(range.upperBound)")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result {
+                try take.export(to: url, range: range, preset: board, masterDB: level, backingGain: backing)
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.exporting = false
+                switch result {
+                case .success:
+                    Log.info("reamp export saved \(url.path)")
+                    self.lastRecording = url
+                    self.revealLastRecording()
+                case .failure(let error):
+                    Log.error("reamp export failed \(url.path): \(error.localizedDescription)")
+                    self.recordingWarning = "Couldn’t export the loop. \(error.localizedDescription)"
+                }
+            }
         }
     }
 }
