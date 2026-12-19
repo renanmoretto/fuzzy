@@ -19,6 +19,22 @@ import Testing
     #expect(magnitude(tail, freq: 440) < magnitude(tail, freq: 660) * 0.5)
 }
 
+@Test func screamerMixBlendsCleanInputBeforeLevel() {
+    let input = sine(freq: 440, amp: 0.25, count: 4800)
+    func render(_ mix: Float?) -> [Float] {
+        let pedal = Screamer()
+        pedal.level = 0.4
+        if let mix { pedal.mix = mix }
+        return run(prepared(pedal), input)
+    }
+    let wet = render(nil)
+    #expect(wet == render(1))
+    let clean = render(0)
+    #expect(clean == input.map { $0 * 0.8 })
+    let blend = render(0.25)
+    #expect(input.indices.allSatisfy { abs(blend[$0] - (0.75 * clean[$0] + 0.25 * wet[$0])) < 1e-6 })
+}
+
 @Test func fuzzAddsEvenHarmonicsAndStaysBounded() {
     let f = prepared(Fuzz())
     let out = run(f, sine(freq: 220, amp: 0.3, count: 24000))
