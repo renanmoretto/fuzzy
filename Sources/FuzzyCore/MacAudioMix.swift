@@ -54,7 +54,7 @@ final class MacAudioMix {
 
     // The left plane contains the mono guitar on entry. Center it in the stereo mix.
     func mix(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>,
-             offset: Int, count: Int, rate: Double) {
+             offset: Int, count: Int, rate: Double, backingOnly: Bool = false) {
         let start = guitarStart() + Double(offset) / rate
         let end = writePos.load(ordering: .acquiring)
         var pos = readPos.load(ordering: .relaxed)
@@ -81,9 +81,14 @@ final class MacAudioMix {
                 }
             }
             peak = max(peak, abs(l), abs(r))
-            let guitar = left[i]
-            left[i] = max(-1, min(1, (guitar + gain * l) * 0.65))
-            right[i] = max(-1, min(1, (guitar + gain * r) * 0.65))
+            if backingOnly {
+                left[i] = l
+                right[i] = r
+            } else {
+                let guitar = left[i]
+                left[i] = max(-1, min(1, (guitar + gain * l) * 0.65))
+                right[i] = max(-1, min(1, (guitar + gain * r) * 0.65))
+            }
         }
         if peak > 0.0001 { detected.store(true, ordering: .relaxed) }
         readPos.store(pos, ordering: .releasing)
