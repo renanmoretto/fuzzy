@@ -10,6 +10,7 @@ A low-latency guitar effects app for macOS. Plug a USB audio interface into your
 - **Templates**: ready-made rigs to start from, plus your own saved ones.
 - **Tuner**: mutes the output while you tune.
 - **Recording**: your guitar alone or mixed with a backing track playing on your Mac.
+- **Reamp** records dry guitar, loops it through the live board and exports a processed WAV.
 - **Session restore**: reopens with the board, knobs and devices you left.
 
 ## Install
@@ -51,6 +52,17 @@ Switch the mic **Off** to hear the cabinet alone. Mic settings are saved with th
 
 Sounds from other apps, notifications included, end up in the file. Turn on Do Not Disturb for a clean take.
 
+## Reamp a take
+
+1. Click **Reamp** beside the CPU meter. With audio running, click **Record Dry**. You'll hear your effects while Fuzzy saves the untouched guitar as a mono 32-bit float WAV.
+2. Click **Stop**, then **Loop**. The take replaces live input until you stop the loop. Drag the green edges to trim playback or click **Full take** to reset.
+3. Change knobs, pedals or templates while it plays. **Dry** previews the unprocessed guitar. Save any templates you want to keep before quitting.
+4. **Export WAV** renders the selected section once with the current effects, master volume and up to ten seconds of effect tails. Finder shows the new file. **Open…** reloads a dry WAV for another pass.
+
+For a backing track, enable **Include Mac Audio** before recording dry. Fuzzy saves a separate stereo `.backing.wav` alongside the guitar. Keep the two files together. **Backing** controls whether you hear it and include it in the export. The guitar effects never touch the backing.
+
+Playback loads up to 512 MiB of decoded audio, about 46 minutes of guitar alone or 15 minutes with stereo backing at 48 kHz.
+
 ## Shortcuts
 
 | Key | Action |
@@ -65,7 +77,8 @@ Sounds from other apps, notifications included, end up in the file. Turn on Do N
 
 | What | Where |
 | --- | --- |
-| Recordings | `~/Music/Fuzzy/` |
+| Dry takes and backing tracks | `~/Music/Fuzzy/Dry Takes/` |
+| Recordings and exports | `~/Music/Fuzzy/` |
 | Your templates | `~/Library/Application Support/Fuzzy/presets.json` |
 | Log | `~/Library/Logs/Fuzzy.log` |
 
