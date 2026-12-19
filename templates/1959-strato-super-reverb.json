@@ -1,0 +1,24 @@
+{
+  "id": "5A5A0000-0000-0000-0000-000000000006",
+  "name": "1959 fender strato + super reverb",
+  "pedals": [],
+  "amp": {
+    "kind": "amp",
+    "values": {
+      "bass": 0.44,
+      "gain": 0.39,
+      "master": 0.42,
+      "mid": 0.56,
+      "reverb": 0.09,
+      "treble": 0.71,
+      "voice": 2
+    }
+  },
+  "cabinet": {
+    "kind": "cabinet",
+    "values": {
+      "level": 0.5,
+      "model": 0
+    }
+  }
+}

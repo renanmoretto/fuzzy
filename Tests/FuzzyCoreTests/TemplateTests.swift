@@ -64,3 +64,29 @@ private func render(_ preset: Preset, _ input: [Float]) -> [Float] {
     #expect(rms(solo[24000...]) > rms(normal[24000...]) * 1.4)
     #expect(peakOf(solo) < 1)
 }
+
+@Test func stratNeckPresetHasBrightAttackAndLongSpringTail() throws {
+    let preset = try #require(Templates.builtIn.first { $0.name == "1959 fender strato + super reverb" })
+    let rig = Rig(chain: FXChain())
+    rig.load(preset)
+    #expect(rig.amp.param("voice")?.display == "Super Reverb")
+    #expect(rig.cabinet.param("model")?.display == "4x10")
+
+    func response(_ freq: Double) -> Double {
+        let out = render(preset, sine(freq: freq, amp: 0.02, count: 12000))
+        // Measure the direct signal before the spring return arrives.
+        return magnitude(out[480..<1440], freq: freq)
+    }
+    let mid = response(1200)
+    #expect(response(2200) > 2 * mid)
+    #expect(response(3350) > 2 * mid)
+
+    let chord = [156.0, 234, 312, 370, 466, 624].map { sine(freq: $0, amp: 0.06, count: 12000) }
+    let input = (0..<12000).map { i in chord.reduce(Float(0)) { $0 + $1[i] } }
+    let out = render(preset, input + [Float](repeating: 0, count: 96000))
+    let direct = rms(out[..<12000])
+    let tail = rms(out[55200..<60000])
+    #expect(tail > direct * 0.01 && tail < direct * 0.05)
+    #expect(rms(out[103200...]) < tail * 0.2)
+    #expect(peakOf(out) < 1)
+}
