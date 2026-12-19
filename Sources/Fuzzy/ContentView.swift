@@ -234,6 +234,55 @@ struct AddPedalButton: View {
     }
 }
 
+private struct CabinetMicControl: View {
+    @ObservedObject var model: AppModel
+    let cabinet: Cabinet
+    @Environment(\.boardScale) private var s
+    @State private var showing = false
+
+    var body: some View {
+        let params = cabinet.micParams
+        let mic = params[0]
+        Button { showing.toggle() } label: {
+            HStack(spacing: 5 * s) {
+                Image(systemName: "mic")
+                Text("Mic · \(mic.display)")
+                Image(systemName: "chevron.up")
+            }
+            .font(Theme.mono(11 * s, .medium))
+            .frame(width: 134 * s, height: 26 * s)
+            .foregroundStyle(mic.value == 0 ? Theme.ink : Theme.panel)
+            .background(mic.value == 0 ? Theme.field : Theme.ink)
+            .overlay(RoundedRectangle(cornerRadius: 2 * s).strokeBorder(Theme.ink, lineWidth: Theme.line))
+        }
+        .buttonStyle(.plain)
+        .help("Choose a virtual microphone and move it across or away from the speaker")
+        .popover(isPresented: $showing, arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 14) {
+                ParamControl(model: model, pedal: cabinet, param: mic, color: Theme.ink)
+                ForEach(params.dropFirst(), id: \.key) { p in
+                    VStack(spacing: 1) {
+                        ParamControl(model: model, pedal: cabinet, param: p, color: Theme.ink)
+                        HStack {
+                            Text(p.key == "position" ? "Center" : "Close")
+                            Spacer()
+                            Text(p.key == "position" ? "Edge" : "Room")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                    .disabled(mic.value == 0)
+                    .opacity(mic.value == 0 ? 0.45 : 1)
+                }
+            }
+            .environment(\.boardScale, 1)
+            .padding(18)
+            .frame(width: 300)
+            .background(Theme.panel)
+        }
+    }
+}
+
 struct AmpPanel: View {
     @ObservedObject var model: AppModel
     let pedal: Pedal
@@ -242,8 +291,9 @@ struct AmpPanel: View {
     @Environment(\.boardScale) private var s
 
     var body: some View {
-        let knobs = pedal.params.filter { if case .choice = $0.style { return false } else { return true } }
-        let choices = pedal.params.filter { if case .choice = $0.style { return true } else { return false } }
+        let params = (pedal as? Cabinet)?.cabinetParams ?? pedal.params
+        let knobs = params.filter { if case .choice = $0.style { return false } else { return true } }
+        let choices = params.filter { if case .choice = $0.style { return true } else { return false } }
         VStack(alignment: .leading, spacing: 12 * s) {
             HStack(spacing: 12 * s) {
                 Text(kind.title.uppercased())
@@ -263,6 +313,9 @@ struct AmpPanel: View {
             HStack(spacing: 18 * s) {
                 ForEach(knobs, id: \.key) { p in
                     ParamControl(model: model, pedal: pedal, param: p, color: Theme.ink)
+                }
+                if let cabinet = pedal as? Cabinet {
+                    CabinetMicControl(model: model, cabinet: cabinet)
                 }
             }
             .opacity(pedal.enabled ? 1 : 0.45)
