@@ -446,6 +446,7 @@ struct TemplateMenu: View {
 struct RecordButton: View {
     @ObservedObject var model: AppModel
     @ObservedObject var meters: Meters
+    @State private var showOptions = false
 
     var body: some View {
         let on = model.recorder != nil
@@ -460,6 +461,40 @@ struct RecordButton: View {
             .keyboardShortcut("r", modifiers: [])
             .help(model.running ? (on ? "Stop recording (R)" : "Record to ~/Music/Fuzzy (R)") : "Start audio to record")
             .accessibilityLabel(on ? "Stop recording" : "Record")
+            Button { showOptions.toggle() } label: {
+                Image(systemName: model.includeMacAudio ? "speaker.wave.2.circle.fill" : "chevron.down")
+                    .font(.system(size: model.includeMacAudio ? 16 : 10, weight: .semibold))
+                    .foregroundStyle(model.includeMacAudio ? (on && !meters.macAudioDetected ? Color.orange : Color.accentColor) : Color.secondary)
+                    .frame(width: 16, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(model.includeMacAudio ? "Recording options • Guitar + Mac audio" : "Recording options • Guitar only")
+            .accessibilityLabel("Recording options")
+            .popover(isPresented: $showOptions, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Recording").font(.headline)
+                    Toggle("Include Mac Audio", isOn: $model.includeMacAudio)
+                        .disabled(on)
+                    Text("Mix your guitar with sound from other apps, including notifications, in one stereo file.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if model.includeMacAudio {
+                        HStack {
+                            Slider(value: $model.macAudioDB, in: -30...0, step: 1) { Text("Mac level") }
+                                .disabled(on)
+                            Text(String(format: "%.0f dB", model.macAudioDB)).monospacedDigit()
+                        }
+                        Text("Affects the recording only.").font(.caption).foregroundStyle(.secondary)
+                        if on {
+                            Label(meters.macAudioDetected ? "Mac audio detected" : "Waiting for Mac audio",
+                                  systemImage: meters.macAudioDetected ? "checkmark.circle" : "waveform")
+                                .foregroundStyle(meters.macAudioDetected ? Color.green : Color.orange)
+                        }
+                    }
+                }
+                .padding(16).frame(width: 300)
+            }
             if on {
                 Text(String(format: "%d:%02d", Int(meters.recordSeconds) / 60, Int(meters.recordSeconds) % 60))
                     .font(.caption.monospacedDigit().bold()).foregroundStyle(.red)
@@ -470,6 +505,13 @@ struct RecordButton: View {
                     .help("Show last recording in Finder")
                     .accessibilityLabel("Show last recording")
             }
+        }
+        .alert("Recording", isPresented: Binding(get: { model.recordingWarning != nil }, set: {
+            if !$0 { model.recordingWarning = nil }
+        })) {
+            Button("OK") { model.recordingWarning = nil }
+        } message: {
+            Text(model.recordingWarning ?? "")
         }
     }
 }

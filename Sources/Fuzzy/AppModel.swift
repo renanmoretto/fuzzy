@@ -11,6 +11,7 @@ final class Meters: ObservableObject {
     @Published var cpu: Double = 0
     @Published var problems = 0
     @Published var recordSeconds: Double = 0
+    @Published var macAudioDetected = false
 }
 
 final class TunerModel: ObservableObject {
@@ -30,6 +31,9 @@ final class AppModel: ObservableObject {
     private var preferredOutput: String?
     private var autosave: AnyCancellable?
     @Published var recorder: Recorder?
+    @Published var includeMacAudio = false
+    @Published var macAudioDB: Float = -6
+    @Published var recordingWarning: String?
     @Published var lastRecording: URL?
     let meters = Meters()
     let tunerModel = TunerModel()
@@ -132,7 +136,8 @@ final class AppModel: ObservableObject {
     }
 
     func refreshDevices() {
-        devices = AudioDevices.all()
+        // Our private recording device must not trigger the hot-plug restart.
+        devices = AudioDevices.all().filter { $0.id != recorder?.captureDevice }
         Log.info("devices: " + devices.map { "\($0.name)[\($0.id) in=\($0.inputChannels) out=\($0.outputChannels) \(Int($0.sampleRate))Hz]" }.joined(separator: ", "))
     }
 
@@ -210,7 +215,10 @@ final class AppModel: ObservableObject {
             if meters.input > -120 { meters.input = -120; meters.output = -120 }
             return
         }
-        if let r = recorder { meters.recordSeconds = r.seconds }
+        if let r = recorder {
+            meters.recordSeconds = r.seconds
+            meters.macAudioDetected = r.macAudioDetected
+        }
         let s = engine.stats
         meters.input = AudioEngine.db(s.inputPeak)
         meters.output = AudioEngine.db(s.outputPeak)
@@ -233,18 +241,22 @@ final class AppModel: ObservableObject {
         guard running, recorder == nil else { return }
         let url = Recorder.defaultURL(template: current.name)
         do {
-            let r = try Recorder(url: url, sampleRate: engine.sampleRate, source: engine.recordTap)
+            let r = try Recorder(url: url, engine: engine, macAudioDB: includeMacAudio ? macAudioDB : nil)
             engine.recordDrops = 0
             r.start()
             engine.recording = true
             meters.recordSeconds = 0
+            meters.macAudioDetected = false
             recorder = r
             Log.info("recording started \(url.lastPathComponent)")
         } catch {
-            status = "Recording failed: \(error)"
-            Log.error(status)
+            let message = "Couldn’t start recording. \(error)"
+            recordingWarning = includeMacAudio ? message + "\n\n" + macAudioHelp : message
+            Log.error(message)
         }
     }
+
+    private let macAudioHelp = "Check Fuzzy’s access in System Settings → Privacy & Security → Screen & System Audio Recording. You can also turn off Include Mac Audio to record guitar alone."
 
     func stopRecording() {
         guard let r = recorder else { return }
@@ -252,6 +264,9 @@ final class AppModel: ObservableObject {
         let secs = r.stop()
         recorder = nil
         lastRecording = r.url
+        if includeMacAudio && !r.macAudioDetected {
+            recordingWarning = "No Mac audio was detected in this take. Check that your backing track is playing.\n\n" + macAudioHelp
+        }
         Log.info(String(format: "recording saved %@ seconds=%.1f drops=%d", r.url.path, secs, engine.recordDrops))
     }
 

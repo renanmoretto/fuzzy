@@ -12,7 +12,7 @@ A low-latency guitar effects app for macOS. Plug in a USB audio interface, open 
 - **Amp and cab**: Blackface, Plexi and Super Reverb voices with 4x10, 4x12 and Texas cabinets.
 - **Templates**: 1959 fender strato + super reverb, SRV — Little Wing, SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
 - **Tuner**: a chromatic tuner that mutes the output while you tune.
-- **Recording**: saves the processed sound to `.m4a` (AAC) in `~/Music/Fuzzy`.
+- **Recording** saves the processed guitar alone or mixed with stereo Mac audio to `.m4a` (AAC) in `~/Music/Fuzzy`.
 - **Session restore**: reopens with the same board, knobs, volume and devices you had when you quit.
 
 ## Requirements
@@ -46,6 +46,15 @@ Start on the neck pickup with the guitar tone open. To play along with the recor
 1. Leave Overdrive off. With the guitar volume at 10, set the interface gain so hard strums just turn the **IN** meter yellow. Keep it out of the red.
 2. Roll the guitar volume back to 6–7 for the clean intro. Turn up to 10 and dig in for grit. If it breaks up too early, lower the amp Gain from 3.4. Raise it if hard attacks stay clean.
 3. Switch on Overdrive for more sustain on leads. Use the app's output volume to set listening level without changing the breakup.
+
+## Recording with a backing track
+
+1. Click the chevron beside Record and enable **Include Mac Audio**. This option starts off each time you open Fuzzy.
+2. Set **Mac level** to balance the backing track against your guitar in the file. Start at −6 dB. This control leaves your monitoring volume alone.
+3. Press **R** and grant system audio recording access if macOS asks. Play the backing track in another app. The speaker icon stays orange until Fuzzy detects Mac audio.
+4. Press **R** again to finish the stereo mix. Click the folder icon to show it in Finder.
+
+Fuzzy captures sound from other apps, including notifications. Turn on Do Not Disturb for a clean take. If no Mac audio comes through, check Fuzzy in System Settings → Privacy & Security → Screen & System Audio Recording.
 
 ## Shortcuts
 
