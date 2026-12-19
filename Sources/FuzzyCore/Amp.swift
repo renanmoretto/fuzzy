@@ -11,9 +11,13 @@ public final class Amp: Pedal {
     public var reverb: Float = 0.25
     public var master: Float = 0.5
 
-    public static let voices = ["Blackface", "Plexi"]
+    public static let voices = ["Blackface", "Plexi", "Super Reverb"]
 
     public let spring = SpringReverb()
+    private let longSpring = SpringReverb()
+    private var sag: Float = 0
+    private var sagAttack: Float = 0
+    private var sagRelease: Float = 0
 
     private var sampleRate: Double = 48000
     private var inHP = Biquad()
@@ -28,7 +32,7 @@ public final class Amp: Pedal {
     public init() {}
 
     public var params: [Param] {
-        [Param(self, \.voice, "voice", "Voice", 0...1, 0, .choice(Amp.voices)),
+        [Param(self, \.voice, "voice", "Voice", 0...Float(Amp.voices.count - 1), 0, .choice(Amp.voices)),
          Param(self, \.gain, "gain", "Gain", 0...1, 0.35),
          Param(self, \.bass, "bass", "Bass", 0...1, 0.5),
          Param(self, \.mid, "mid", "Mid", 0...1, 0.5),
@@ -37,21 +41,43 @@ public final class Amp: Pedal {
          Param(self, \.master, "master", "Master", 0...1, 0.5)]
     }
 
-    private var isPlexi: Bool { voice >= 0.5 }
+    private var isPlexi: Bool { voice >= 0.5 && voice < 1.5 }
+    private var isSuper: Bool { voice >= 1.5 }
 
     public func prepare(sampleRate: Double) {
         self.sampleRate = sampleRate
-        inHP.reset(); bright.reset(); bassF.reset(); midF.reset(); trebleF.reset(); presence.reset(); interstage.reset()
         toneKey = (-1, -1, -1, -1)
         updateTone()
         spring.prepare(sampleRate: sampleRate)
+        longSpring.decay = 0.91
+        longSpring.tone = 0.7
+        longSpring.prepare(sampleRate: sampleRate, longTank: true)
+        sagAttack = 1 - timeCoef(ms: 12, sampleRate: sampleRate)
+        sagRelease = 1 - timeCoef(ms: 110, sampleRate: sampleRate)
     }
 
     private func updateTone() {
         guard toneKey != (voice, bass, mid, treble) else { return }
+        if toneKey.0 != voice {
+            sag = 0
+            if toneKey.0 < 0 || (toneKey.0 >= 1.5) != isSuper {
+                // Do not replay a frozen spring tail when switching back to a voice.
+                if toneKey.0 >= 0 { (isSuper ? longSpring : spring).reset() }
+                inHP.reset(); bright.reset(); bassF.reset(); midF.reset()
+                trebleF.reset(); presence.reset(); interstage.reset()
+            }
+        }
         toneKey = (voice, bass, mid, treble)
         let sr = sampleRate
-        if isPlexi {
+        if isSuper {
+            // Leave room for the 4x10's low-mid dip. Emphasize the pick above it.
+            inHP.highpass(62, sampleRate: sr)
+            bassF.lowShelf(140, gainDB: Double(bass - 0.5) * 20, sampleRate: sr)
+            midF.peaking(1200, q: 0.95, gainDB: Double(mid - 0.83) * 16, sampleRate: sr)
+            trebleF.highShelf(2000, gainDB: Double(treble - 0.5) * 20, sampleRate: sr)
+            bright.peaking(2200, q: 2.3, gainDB: 3, sampleRate: sr)
+            presence.peaking(3350, q: 2.1, gainDB: 5, sampleRate: sr)
+        } else if isPlexi {
             inHP.highpass(95, sampleRate: sr)
             bright.highShelf(2500, gainDB: 5, sampleRate: sr)
             interstage.highpass(160, q: 0.6, sampleRate: sr)
@@ -69,18 +95,37 @@ public final class Amp: Pedal {
 
     public func process(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
         updateTone()
-        if isPlexi {
+        if isSuper {
+            processSuper(buffer, count: count)
+        } else if isPlexi {
             processPlexi(buffer, count: count)
         } else {
             processBlackface(buffer, count: count)
         }
         if reverb > 0.001 {
-            spring.mix = reverb
-            spring.process(buffer, count: count)
+            let tank = isSuper ? longSpring : spring
+            tank.mix = reverb
+            tank.process(buffer, count: count)
         }
         let out = master * 2
         for i in 0..<count {
             buffer[i] = tanhf(buffer[i] * 1.3) / 1.3 * out
+        }
+    }
+
+    private func processSuper(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
+        let drive = dbToGain(2 + gain * 24)
+        let norm = 2.6 / max(2.6, drive)
+        let bias: Float = 0.09
+        let rest = tanhf(bias)
+        for i in 0..<count {
+            let x = trebleF.process(midF.process(bassF.process(inHP.process(buffer[i]))))
+            let pre = tanhf(x * drive + bias) - rest
+            // Let the first pick transient through before the supply sags on sustained notes.
+            let load = pre * pre
+            sag += (load - sag) * (load > sag ? sagAttack : sagRelease)
+            let y = pre * norm / (1 + 0.38 * sag)
+            buffer[i] = presence.process(bright.process(y))
         }
     }
 

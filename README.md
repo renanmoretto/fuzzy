@@ -9,7 +9,7 @@ A low-latency guitar effects app for macOS. Plug in a USB audio interface, open 
 - **Pedalboard**: add, remove, reorder, and switch pedals on or off.
   - Envelope Wah, Germanium Fuzz, Green Screamer, Overdrive, Vibe
   - Rotary Speaker, Feedback, Delay, Spring Reverb, Hall Reverb, Noise Gate, Volume
-- **Amp and cab**: Blackface or Plexi amp voice, with 4x10, 4x12 and Texas cabinet options.
+- **Amp and cab**: Blackface, Plexi and Super Reverb voices with 4x10, 4x12 and Texas cabinets.
 - **Templates**: SRV — Little Wing, SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
 - **Tuner**: a chromatic tuner that mutes the output while you tune.
 - **Recording**: saves the processed sound to `.m4a` (AAC) in `~/Music/Fuzzy`.
@@ -109,7 +109,7 @@ Each file in `templates/` is one built-in template. `build.sh` bundles them into
 - `id` must be unique.
 - `kind` is the pedal's type: `wah`, `fuzz`, `screamer`, `overdrive`, `vibe`, `rotary`, `feedback`, `delay`, `spring`, `reverb`, `gate`, `volume`.
 - `enabled` defaults to `true`. Knobs left out of `values` keep their default.
-- Most values are knob positions from 0 to 1. Amp `voice` is 0 for Blackface or 1 for Plexi. Cabinet `model` is 0 for 4x10, 1 for 4x12 or 2 for Texas.
+- Most values are knob positions from 0 to 1. Amp `voice` is 0 for Blackface, 1 for Plexi or 2 for Super Reverb. Cabinet `model` is 0 for 4x10, 1 for 4x12 or 2 for Texas.
 
 ## License
 
