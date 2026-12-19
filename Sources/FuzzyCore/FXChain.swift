@@ -64,6 +64,11 @@ public final class FXChain {
 
     public func process(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
         if bypass { return }
+        processPedals(buffer, count: count)
+        processMaster(buffer, count: count)
+    }
+
+    func processPedals(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
         let raw = current.load(ordering: .acquiring)
         if raw != 0 {
             let board = Unmanaged<Board>.fromOpaque(UnsafeRawPointer(bitPattern: raw)!).takeUnretainedValue()
@@ -71,6 +76,9 @@ public final class FXChain {
                 p.process(buffer, count: count)
             }
         }
+    }
+
+    func processMaster(_ buffer: UnsafeMutablePointer<Float>, count: Int) {
         master.process(buffer, count: count)
         for i in 0..<count {
             let x = buffer[i]
