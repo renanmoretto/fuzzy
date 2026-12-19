@@ -18,6 +18,8 @@ A low-latency guitar effects app for macOS. Plug a USB audio interface into your
 Needs macOS 15 or later and Swift 6, from Xcode or `xcode-select --install`.
 
 ```bash
+git clone https://github.com/renanmoretto/fuzzy.git
+cd fuzzy
 ./build.sh
 open Fuzzy.app
 ```
