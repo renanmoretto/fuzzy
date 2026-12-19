@@ -2,6 +2,7 @@ import AudioToolbox
 import CoreAudio
 import Darwin
 import Foundation
+import Synchronization
 
 public enum EngineError: Error, CustomStringConvertible {
     case osStatus(String, OSStatus)
@@ -58,7 +59,13 @@ public final class AudioEngine {
     public let tunerTap = RingBuffer(capacity: 16384)
     public var tuning = false
     public let recordTap = RingBuffer(capacity: 1 << 17)
-    public var recording = false
+    private let recordingFrame = Atomic<Int>(-1)
+    private let recordingOrigin = Atomic<Double>(0)
+    public var recording: Bool {
+        get { recordingFrame.load(ordering: .acquiring) >= 0 }
+        set { recordingFrame.store(newValue ? 0 : -1, ordering: .releasing) }
+    }
+    var guitarStartTime: Double { recordingOrigin.load(ordering: .acquiring) }
     public var recordDrops = 0
 
     static let maxFrames = 4096
@@ -321,8 +328,15 @@ public final class AudioEngine {
         } else {
             chain.process(monoBuf, count: n)
         }
-        if recording {
+        let frame = recordingFrame.load(ordering: .acquiring)
+        if frame >= 0 {
+            // Anchor file positions to output presentation time, tracking device clock drift.
+            let host = ts.pointee.mFlags.contains(.hostTimeValid) ? ts.pointee.mHostTime : mach_absolute_time()
+            let time = Double(AudioConvertHostTimeToNanos(host)) * 1e-9
+            recordingOrigin.store(time - Double(frame) / sampleRate, ordering: .releasing)
             let w = recordTap.write(monoBuf, count: n)
+            // A stop requested during this callback must leave the tap disabled.
+            _ = recordingFrame.compareExchange(expected: frame, desired: frame + w, ordering: .relaxed)
             if w < n { recordDrops += n - w }
         }
         let op = peak(monoBuf, count: n)
