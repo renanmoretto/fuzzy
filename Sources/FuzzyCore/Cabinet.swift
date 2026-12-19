@@ -7,6 +7,7 @@ public final class Cabinet: Pedal {
     public var level: Float = 0.5
 
     public static let models = ["4x10", "4x12", "Texas", "2x12"]
+    private let mic = CabinetMic()
 
     private var sampleRate: Double = 48000
     private var hp = Biquad()
@@ -20,7 +21,10 @@ public final class Cabinet: Pedal {
 
     public init() {}
 
-    public var params: [Param] {
+    public var params: [Param] { cabinetParams + micParams }
+    public var micParams: [Param] { mic.params }
+
+    public var cabinetParams: [Param] {
         [Param(self, \.model, "model", "Model", 0...Float(Cabinet.models.count - 1), 0, .choice(Cabinet.models)),
          Param(self, \.level, "level", "Level", 0...1, 0.5)]
     }
@@ -29,6 +33,7 @@ public final class Cabinet: Pedal {
         self.sampleRate = sampleRate
         configured = -1
         configure()
+        mic.prepare(sampleRate: sampleRate)
         hp.reset(); thump.reset(); boxy.reset(); presence.reset(); lp1.reset(); lp2.reset()
     }
 
@@ -87,5 +92,6 @@ public final class Cabinet: Pedal {
             }
             buffer[i] = x * out
         }
+        mic.process(buffer, count: count)
     }
 }
