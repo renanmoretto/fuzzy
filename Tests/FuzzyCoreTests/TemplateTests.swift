@@ -65,6 +65,27 @@ private func render(_ preset: Preset, _ input: [Float]) -> [Float] {
     #expect(peakOf(solo) < 1)
 }
 
+@Test func texasGlassBreaksUpWithPickingAndKeepsHeadroom() throws {
+    let preset = try #require(Templates.builtIn.first { $0.name == "Fender — Texas Glass" })
+    let rig = Rig(chain: FXChain())
+    rig.load(preset)
+    #expect(rig.amp.param("voice")?.display == "Super Reverb")
+    #expect(rig.cabinet.param("model")?.display == "2x12")
+    let mix = try #require(rig.slots.first { $0.kind == .screamer }?.pedal.param("mix")?.value)
+    #expect(mix > 0 && mix < 1)
+
+    func third(_ level: Float) -> Double {
+        let out = render(preset, sine(freq: 200, amp: level, count: 24000))
+        let tail = out[12000...]
+        return magnitude(tail, freq: 600) / magnitude(tail, freq: 200)
+    }
+    #expect(third(0.015) < 0.04)
+    #expect(third(0.2) > 0.08)
+    let chord = [110.0, 165, 220, 277, 330, 440].map { sine(freq: $0, amp: 0.14, count: 12000) }
+    let input = (0..<12000).map { i in chord.reduce(Float(0)) { $0 + $1[i] } }
+    #expect(peakOf(render(preset, input)) < 0.95)
+}
+
 @Test func superReverbPresetHasBrightAttackAndLongSpringTail() throws {
     let preset = try #require(Templates.builtIn.first { $0.name == "Fender — Super Reverb" })
     let rig = Rig(chain: FXChain())

@@ -1,0 +1,40 @@
+{
+  "id": "5A5A0000-0000-0000-0000-000000000007",
+  "name": "Fender — Texas Glass",
+  "pedals": [
+    {
+      "kind": "volume",
+      "values": {
+        "db": 10
+      }
+    },
+    {
+      "kind": "screamer",
+      "values": {
+        "drive": 0.1,
+        "level": 0.49,
+        "mix": 0.38,
+        "tone": 0.53
+      }
+    }
+  ],
+  "amp": {
+    "kind": "amp",
+    "values": {
+      "bass": 0.54,
+      "gain": 0.8,
+      "master": 0.69,
+      "mid": 0.22,
+      "reverb": 0.18,
+      "treble": 0.8,
+      "voice": 2
+    }
+  },
+  "cabinet": {
+    "kind": "cabinet",
+    "values": {
+      "level": 0.45,
+      "model": 3
+    }
+  }
+}
