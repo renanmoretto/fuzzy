@@ -6,7 +6,7 @@ A low-latency guitar effects app for macOS. Plug a USB audio interface into your
 
 - **Low latency**: about 7 ms round trip on an Apple Silicon MacBook Air.
 - **Pedalboard**: Envelope Wah, Germanium Fuzz, Green Screamer, Overdrive, Vibe, Rotary Speaker, Feedback, Delay, Spring Reverb, Hall Reverb, Noise Gate and Volume. Add, reorder and switch them on or off.
-- **Amp and cab**: Blackface, Plexi and Super Reverb voices with 4x10, 4x12 and Texas cabinets.
+- **Amp and cab**: Blackface, Plexi and Super Reverb voices with 4x10, 4x12, Texas and open-back 2x12 cabinets.
 - **Templates**: ready-made rigs to start from, plus your own saved ones.
 - **Tuner**: mutes the output while you tune.
 - **Recording**: your guitar alone or mixed with a backing track playing on your Mac.

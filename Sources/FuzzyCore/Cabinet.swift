@@ -6,7 +6,7 @@ public final class Cabinet: Pedal {
     public var model: Float = 0
     public var level: Float = 0.5
 
-    public static let models = ["4x10", "4x12", "Texas"]
+    public static let models = ["4x10", "4x12", "Texas", "2x12"]
 
     private var sampleRate: Double = 48000
     private var hp = Biquad()
@@ -15,6 +15,7 @@ public final class Cabinet: Pedal {
     private var presence = Biquad()
     private var lp1 = Biquad()
     private var lp2 = Biquad()
+    private var lp3 = Biquad()
     private var configured = -1
 
     public init() {}
@@ -36,6 +37,7 @@ public final class Cabinet: Pedal {
         guard m != configured else { return }
         configured = m
         let sr = sampleRate
+        lp3.reset()
         if m == 0 {
             hp.highpass(75, q: 0.8, sampleRate: sr)
             thump.peaking(115, q: 1.3, gainDB: 3, sampleRate: sr)
@@ -44,13 +46,20 @@ public final class Cabinet: Pedal {
             lp1.lowpass(5600, q: 0.7, sampleRate: sr)
             lp2.lowpass(6200, q: 0.9, sampleRate: sr)
         } else if m == 2 {
-            // Keep the low mids full and put the pick attack above the upper-mid dip.
             hp.highpass(90, q: 0.75, sampleRate: sr)
             thump.peaking(320, q: 0.75, gainDB: 2, sampleRate: sr)
             boxy.peaking(1650, q: 1.0, gainDB: -4.5, sampleRate: sr)
             presence.peaking(3300, q: 1.6, gainDB: 4.5, sampleRate: sr)
             lp1.lowpass(5400, q: 0.7, sampleRate: sr)
             lp2.lowpass(6000, q: 1.0, sampleRate: sr)
+        } else if m == 3 {
+            hp.highpass(110, q: 0.87, sampleRate: sr)
+            thump.peaking(168, q: 1.02, gainDB: 6.5, sampleRate: sr)
+            boxy.peaking(1020, q: 0.82, gainDB: -5, sampleRate: sr)
+            presence.highShelf(2850, gainDB: 9, sampleRate: sr)
+            lp1.lowpass(5450, q: 0.56, sampleRate: sr)
+            lp2.lowpass(5800, q: 0.80, sampleRate: sr)
+            lp3.lowpass(5650, q: 1.58, sampleRate: sr)
         } else {
             hp.highpass(70, q: 0.9, sampleRate: sr)
             thump.peaking(100, q: 1.5, gainDB: 4.5, sampleRate: sr)
@@ -70,6 +79,12 @@ public final class Cabinet: Pedal {
             x = boxy.process(x)
             x = presence.process(x)
             x = lp2.process(lp1.process(x))
+            if configured == 3 {
+                x = lp3.process(x)
+                if abs(x) > 0.6 {
+                    x = copysignf(0.6 + 0.4 * tanhf((abs(x) - 0.6) / 0.4), x)
+                }
+            }
             buffer[i] = x * out
         }
     }

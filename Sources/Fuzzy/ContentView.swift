@@ -701,7 +701,7 @@ struct ContentView: View {
                 Spacer(minLength: BoardMetrics.pad)
                 HStack(spacing: 14 * ampScale) {
                     AmpPanel(model: model, pedal: model.rig.amp, kind: .amp)
-                    AmpPanel(model: model, pedal: model.rig.cabinet, kind: .cabinet, segmentWidth: 50)
+                    AmpPanel(model: model, pedal: model.rig.cabinet, kind: .cabinet, segmentWidth: 41)
                         .frame(width: 340 * ampScale)
                 }
                 .padding(.horizontal, BoardMetrics.pad)

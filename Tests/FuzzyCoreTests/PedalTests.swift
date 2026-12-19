@@ -110,6 +110,16 @@ func cabinetRollsOffHighs(model: Float) {
     #expect(toneGain(cab, freq: 3300) > upperMid * 2)
 }
 
+@Test func openBackCabinetScoopsMidsAndRoundsPeaks() throws {
+    let cab = Cabinet()
+    cab.model = Float(try #require(Cabinet.models.firstIndex(of: "2x12")))
+    let mid = toneGain(cab, freq: 1000)
+    #expect(toneGain(cab, freq: 170) > mid * 2)
+    #expect(toneGain(cab, freq: 3400) > mid * 3)
+    let loud = run(prepared(cab), sine(freq: 3400, amp: 1, count: 12000))
+    #expect(peakOf(loud) <= 1)
+}
+
 @Test func everyPedalKindHasParamsAndSurvivesSilenceAndLoud() {
     for kind in PedalKind.allCases {
         let p = kind.make()
