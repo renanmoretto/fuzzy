@@ -10,7 +10,7 @@ A low-latency guitar effects app for macOS. Plug in a USB audio interface, open 
   - Envelope Wah, Germanium Fuzz, Green Screamer, Overdrive, Vibe
   - Rotary Speaker, Feedback, Delay, Spring Reverb, Hall Reverb, Noise Gate, Volume
 - **Amp and cab**: Blackface, Plexi and Super Reverb voices with 4x10, 4x12 and Texas cabinets.
-- **Templates**: 1959 fender strato + super reverb, SRV — Little Wing, SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
+- **Templates**: Fender — 1959 Strato + Super Reverb, SRV — Little Wing, SRV — Texas Blues, Hendrix — Little Wing and Clean Amp are built in. Save, rename, and revert your own.
 - **Tuner**: a chromatic tuner that mutes the output while you tune.
 - **Recording** saves the processed guitar alone or mixed with stereo Mac audio to `.m4a` (AAC) in `~/Music/Fuzzy`.
 - **Session restore**: reopens with the same board, knobs, volume and devices you had when you quit.
@@ -35,7 +35,7 @@ To quit from the terminal and still save your session:
 osascript -e 'quit app "Fuzzy"'
 ```
 
-## Playing 1959 fender strato + super reverb
+## Playing Fender — 1959 Strato + Super Reverb
 
 Use the neck pickup alone with the guitar volume and tone open. Set the interface gain so strong chords just reach yellow on **IN**. The signal goes straight into the Super Reverb voice and 4x10 cabinet. Adjust Gain for breakup and Reverb for the amount of spring return.
 
