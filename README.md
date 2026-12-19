@@ -35,6 +35,12 @@ Allow microphone access on first launch so Fuzzy can hear your interface. macOS 
 - **SRV — Little Wing**: neck pickup, tone open. Guitar volume at 6–7 for clean, 10 for grit. Turn on Overdrive for leads.
 - **SRV — Texas Blues**, **Hendrix — Little Wing** and **Clean Amp**.
 
+## Mic the cabinet
+
+Click **Mic** beside **Level** on the Cabinet panel. **Dynamic** emphasizes pick attack and **Ribbon** smooths the high end. Move **Position** from the center toward the speaker edge to soften the bite. Increase **Distance** to reduce close-up bass and hear more of the room. These are simulated placements, with no microphone input required beyond your guitar interface.
+
+Switch the mic **Off** to hear the cabinet alone. Mic settings are saved with the template and used for live playing, recording and reamping.
+
 ## Record with a backing track
 
 1. Click the chevron beside Record, turn on **Include Mac Audio** and set **Mac level**. −6 dB is a good start.
