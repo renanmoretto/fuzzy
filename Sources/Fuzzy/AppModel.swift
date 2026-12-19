@@ -242,9 +242,8 @@ final class AppModel: ObservableObject {
         let url = Recorder.defaultURL(template: current.name)
         do {
             let r = try Recorder(url: url, engine: engine, macAudioDB: includeMacAudio ? macAudioDB : nil)
-            engine.recordDrops = 0
             r.start()
-            engine.recording = true
+            engine.startRecording(dry: false)
             meters.recordSeconds = 0
             meters.macAudioDetected = false
             recorder = r
@@ -260,7 +259,7 @@ final class AppModel: ObservableObject {
 
     func stopRecording() {
         guard let r = recorder else { return }
-        engine.recording = false
+        engine.stopTransport()
         let secs = r.stop()
         recorder = nil
         lastRecording = r.url

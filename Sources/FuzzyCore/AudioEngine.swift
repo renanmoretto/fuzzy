@@ -59,12 +59,36 @@ public final class AudioEngine {
     public let tunerTap = RingBuffer(capacity: 16384)
     public var tuning = false
     public let recordTap = RingBuffer(capacity: 1 << 17)
-    private let recordingFrame = Atomic<Int>(-1)
     private let recordingOrigin = Atomic<Double>(0)
-    public var recording: Bool {
-        get { recordingFrame.load(ordering: .acquiring) >= 0 }
-        set { recordingFrame.store(newValue ? 0 : -1, ordering: .releasing) }
+    private var recordingFrame = 0
+    private enum Route {
+        case record(dry: Bool)
+        case loop(ReampLoop)
     }
+    private var route: Route?
+    private let routed = Atomic<Bool>(false)
+    private let renderingRoute = Atomic<Bool>(false)
+
+    public func stopTransport() {
+        routed.store(false, ordering: .sequentiallyConsistent)
+        while renderingRoute.load(ordering: .sequentiallyConsistent) { usleep(50) }
+        route = nil
+    }
+
+    public func startRecording(dry: Bool) {
+        stopTransport()
+        recordingFrame = 0
+        recordDrops = 0
+        route = .record(dry: dry)
+        routed.store(true, ordering: .sequentiallyConsistent)
+    }
+
+    public func play(_ loop: ReampLoop) {
+        stopTransport()
+        route = .loop(loop)
+        routed.store(true, ordering: .sequentiallyConsistent)
+    }
+
     var guitarStartTime: Double { recordingOrigin.load(ordering: .acquiring) }
     public var recordDrops = 0
 
@@ -74,6 +98,7 @@ public final class AudioEngine {
     private var inUnit: AudioUnit?
     private var outChannels = 2
     private let monoBuf = UnsafeMutablePointer<Float>.allocate(capacity: AudioEngine.maxFrames)
+    private let rightBuf = UnsafeMutablePointer<Float>.allocate(capacity: AudioEngine.maxFrames)
     private let inScratch = UnsafeMutablePointer<Float>.allocate(capacity: AudioEngine.maxFrames)
     private let inputList = AudioBufferList.allocate(maximumBuffers: 1)
     private let ring = RingBuffer(capacity: 16384)
@@ -91,6 +116,7 @@ public final class AudioEngine {
     deinit {
         stop()
         monoBuf.deallocate()
+        rightBuf.deallocate()
         inScratch.deallocate()
         free(inputList.unsafeMutablePointer)
     }
@@ -163,6 +189,7 @@ public final class AudioEngine {
     }
 
     public func stop() {
+        stopTransport()
         unwatchOverloads()
         if let u = outUnit {
             AudioOutputUnitStop(u)
@@ -320,32 +347,17 @@ public final class AudioEngine {
             }
         }
 
-        let ip = peak(monoBuf, count: n)
-        if ip > stats.inputPeak { stats.inputPeak = ip }
-        if tuning {
-            _ = tunerTap.write(monoBuf, count: n)
-            monoBuf.update(repeating: 0, count: n)
-        } else {
-            chain.process(monoBuf, count: n)
-        }
-        let frame = recordingFrame.load(ordering: .acquiring)
-        if frame >= 0 {
-            // Anchor file positions to output presentation time, tracking device clock drift.
-            let host = ts.pointee.mFlags.contains(.hostTimeValid) ? ts.pointee.mHostTime : mach_absolute_time()
-            let time = Double(AudioConvertHostTimeToNanos(host)) * 1e-9
-            recordingOrigin.store(time - Double(frame) / sampleRate, ordering: .releasing)
-            let w = recordTap.write(monoBuf, count: n)
-            // A stop requested during this callback must leave the tap disabled.
-            _ = recordingFrame.compareExchange(expected: frame, desired: frame + w, ordering: .relaxed)
-            if w < n { recordDrops += n - w }
-        }
-        let op = peak(monoBuf, count: n)
-        if op > stats.outputPeak { stats.outputPeak = op }
-
+        let host = ts.pointee.mFlags.contains(.hostTimeValid) ? ts.pointee.mHostTime : t0
+        let stereo = process(monoBuf, right: rightBuf, count: n, host: host)
         let out = UnsafeMutableAudioBufferListPointer(ioData)
-        for b in out {
+        for (channel, b) in out.enumerated() {
             guard let d = b.mData?.assumingMemoryBound(to: Float.self) else { continue }
-            d.update(from: monoBuf, count: min(n, Int(b.mDataByteSize) / 4))
+            let frames = min(n, Int(b.mDataByteSize) / 4)
+            if stereo && out.count == 1 {
+                for i in 0..<frames { d[i] = (monoBuf[i] + rightBuf[i]) * 0.5 }
+            } else {
+                d.update(from: stereo && channel == 1 ? rightBuf : monoBuf, count: frames)
+            }
         }
 
         stats.callbacks += 1
@@ -353,6 +365,46 @@ public final class AudioEngine {
         let ns = (mach_absolute_time() - t0) * UInt64(timebase.numer) / UInt64(timebase.denom)
         if ns > stats.maxRenderNs { stats.maxRenderNs = ns }
         return noErr
+    }
+
+    func process(_ mono: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>,
+                 count: Int, host: UInt64) -> Bool {
+        stats.inputPeak = max(stats.inputPeak, peak(mono, count: count))
+        var stereo = false
+        if routed.load(ordering: .sequentiallyConsistent) {
+            renderingRoute.store(true, ordering: .sequentiallyConsistent)
+            defer { renderingRoute.store(false, ordering: .sequentiallyConsistent) }
+            if routed.load(ordering: .sequentiallyConsistent), let route {
+                switch route {
+                case .record(let dry):
+                    if !dry { monitor(mono, count: count) }
+                    let time = Double(AudioConvertHostTimeToNanos(host)) * 1e-9
+                    recordingOrigin.store(time - Double(recordingFrame) / chain.sampleRate, ordering: .releasing)
+                    let written = recordTap.write(mono, count: count)
+                    recordingFrame += written
+                    recordDrops += count - written
+                    if dry { monitor(mono, count: count) }
+                case .loop(let loop):
+                    stereo = loop.render(mono, right: right, count: count, chain: chain)
+                }
+            } else {
+                monitor(mono, count: count)
+            }
+        } else {
+            monitor(mono, count: count)
+        }
+        stats.outputPeak = max(stats.outputPeak, peak(mono, count: count))
+        if stereo { stats.outputPeak = max(stats.outputPeak, peak(right, count: count)) }
+        return stereo
+    }
+
+    private func monitor(_ mono: UnsafeMutablePointer<Float>, count: Int) {
+        if tuning {
+            _ = tunerTap.write(mono, count: count)
+            mono.update(repeating: 0, count: count)
+        } else {
+            chain.process(mono, count: count)
+        }
     }
 
     private func check(_ status: OSStatus, _ what: String) throws {
