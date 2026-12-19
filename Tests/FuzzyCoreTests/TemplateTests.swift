@@ -65,8 +65,8 @@ private func render(_ preset: Preset, _ input: [Float]) -> [Float] {
     #expect(peakOf(solo) < 1)
 }
 
-@Test func stratNeckPresetHasBrightAttackAndLongSpringTail() throws {
-    let preset = try #require(Templates.builtIn.first { $0.name == "Fender — 1959 Strato + Super Reverb" })
+@Test func superReverbPresetHasBrightAttackAndLongSpringTail() throws {
+    let preset = try #require(Templates.builtIn.first { $0.name == "Fender — Super Reverb" })
     let rig = Rig(chain: FXChain())
     rig.load(preset)
     #expect(rig.amp.param("voice")?.display == "Super Reverb")

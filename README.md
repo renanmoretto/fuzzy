@@ -31,7 +31,7 @@ Allow microphone access on first launch so Fuzzy can hear your interface. macOS 
 
 ## Templates
 
-- **Fender — 1959 Strato + Super Reverb**: neck pickup, guitar volume and tone open. Gain sets the breakup, Reverb the spring.
+- **Fender — Super Reverb**: neck pickup, guitar volume and tone open. Gain sets the breakup, Reverb the spring.
 - **SRV — Little Wing**: neck pickup, tone open. Guitar volume at 6–7 for clean, 10 for grit. Turn on Overdrive for leads.
 - **SRV — Texas Blues**, **Hendrix — Little Wing** and **Clean Amp**.
 
