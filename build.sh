@@ -23,6 +23,7 @@ cat > $APP/Contents/Info.plist <<'PLIST'
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Fuzzy needs your audio interface input to process your guitar.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>Include audio from other Mac apps, such as a backing track, in your guitar recording.</string>
 </dict>
 </plist>
 PLIST
