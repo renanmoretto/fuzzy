@@ -7,6 +7,10 @@ public final class Recorder {
     public let sampleRate: Double
     private let file: AVAudioFile
     private let source: RingBuffer
+    private var capture: MacAudioCapture?
+    private let mix: MacAudioMix?
+    public var captureDevice: AudioDeviceID? { capture?.device }
+    public var macAudioDetected: Bool { mix?.hasSignal ?? false }
     private let format: AVAudioFormat
     private let queue = DispatchQueue(label: "fuzzy.recorder", qos: .userInitiated)
     private var timer: DispatchSourceTimer?
@@ -17,16 +21,33 @@ public final class Recorder {
     public var framesWritten: Int { written.load(ordering: .relaxed) }
     public var seconds: Double { Double(framesWritten) / sampleRate }
 
-    public init(url: URL, sampleRate: Double, source: RingBuffer, bitRate: Int = 192_000) throws {
+    public convenience init(url: URL, engine: AudioEngine, macAudioDB: Float?) throws {
+        guard let macAudioDB else {
+            try self.init(url: url, sampleRate: engine.sampleRate, source: engine.recordTap)
+            return
+        }
+        let capture = MacAudioCapture()
+        let mix = try capture.start(engine: engine, levelDB: macAudioDB)
+        try self.init(url: url, sampleRate: engine.sampleRate, source: engine.recordTap, mix: mix)
+        self.capture = capture
+    }
+
+    public convenience init(url: URL, sampleRate: Double, source: RingBuffer, bitRate: Int = 192_000) throws {
+        try self.init(url: url, sampleRate: sampleRate, source: source, bitRate: bitRate, mix: nil)
+    }
+
+    init(url: URL, sampleRate: Double, source: RingBuffer, bitRate: Int = 192_000, mix: MacAudioMix?) throws {
         self.url = url
         self.sampleRate = sampleRate
         self.source = source
-        format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+        self.mix = mix
+        let channels: AVAudioChannelCount = mix == nil ? 1 : 2
+        format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: channels)!
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: sampleRate,
-            AVNumberOfChannelsKey: 1,
+            AVNumberOfChannelsKey: channels,
             AVEncoderBitRateKey: bitRate,
         ]
         file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
@@ -48,17 +69,22 @@ public final class Recorder {
         queue.sync {
             timer?.cancel()
             timer = nil
-            drain()
+            drain(final: true)
             file.close()
         }
+        capture = nil
         Log.info(String(format: "recorder stopped %@ frames=%d seconds=%.1f failed=%@", url.lastPathComponent, framesWritten, seconds, failed ? "yes" : "no"))
         return seconds
     }
 
-    private func drain() {
+    private func drain(final: Bool = false) {
         guard !failed, let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else { return }
-        while source.available > 0 {
-            let n = source.read(buf.floatChannelData![0], count: Int(chunk))
+        // Leave 100 ms for the tap to deliver matching timestamps. Monitoring stays live.
+        let reserve = final || mix == nil ? 0 : Int(sampleRate / 10)
+        while source.available > reserve {
+            let planes = buf.floatChannelData!
+            let n = source.read(planes[0], count: min(Int(chunk), source.available - reserve))
+            mix?.mix(left: planes[0], right: planes[1], offset: framesWritten, count: n, rate: sampleRate)
             buf.frameLength = AVAudioFrameCount(n)
             do {
                 try file.write(from: buf)
