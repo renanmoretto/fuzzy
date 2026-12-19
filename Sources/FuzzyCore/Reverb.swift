@@ -14,6 +14,12 @@ final class DelayLine {
 
     deinit { buf.deallocate() }
 
+    func reset() {
+        buf.update(repeating: 0, count: size)
+        index = 0
+        store = 0
+    }
+
     @inline(__always)
     func comb(_ x: Float, feedback: Float, damp: Float) -> Float {
         let out = buf[index]

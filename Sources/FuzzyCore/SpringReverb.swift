@@ -15,6 +15,7 @@ public final class SpringReverb: Pedal {
     private var disp = [Float](repeating: 0, count: SpringReverb.stages)
     private var combA = DelayLine(size: 1)
     private var combB = DelayLine(size: 1)
+    private var extraLines: (DelayLine, DelayLine)?
     private var diffA = DelayLine(size: 1)
     private var diffB = DelayLine(size: 1)
     private var lp: Float = 0
@@ -28,12 +29,27 @@ public final class SpringReverb: Pedal {
     }
 
     public func prepare(sampleRate: Double) {
+        prepare(sampleRate: sampleRate, longTank: false)
+    }
+
+    func reset() {
+        inHP.reset()
+        for i in disp.indices { disp[i] = 0 }
+        combA.reset(); combB.reset()
+        extraLines?.0.reset(); extraLines?.1.reset()
+        diffA.reset(); diffB.reset()
+        lp = 0
+    }
+
+    func prepare(sampleRate: Double, longTank: Bool) {
         self.sampleRate = sampleRate
         inHP.highpass(250, sampleRate: sampleRate)
         inHP.reset()
         for i in 0..<disp.count { disp[i] = 0 }
         combA = DelayLine(size: Int(0.0371 * sampleRate))
         combB = DelayLine(size: Int(0.0433 * sampleRate))
+        extraLines = longTank ? (DelayLine(size: Int(0.0317 * sampleRate)),
+                                 DelayLine(size: Int(0.0487 * sampleRate))) : nil
         diffA = DelayLine(size: Int(0.0071 * sampleRate))
         diffB = DelayLine(size: Int(0.0113 * sampleRate))
         lp = 0
@@ -53,7 +69,21 @@ public final class SpringReverb: Pedal {
                 disp[k] = s - a * o
                 s = o
             }
-            var wet = combA.comb(s, feedback: fb, damp: damp) + combB.comb(s, feedback: fb, damp: damp)
+            var wet: Float
+            if let (c, d) = extraLines {
+                // Mix the four returns with a normalized Hadamard matrix. This spreads
+                // the longer decay across the strings instead of reinforcing two pitches.
+                let a0 = combA.store, b0 = combB.store, c0 = c.store, d0 = d.store
+                let g = 0.5 * fb
+                let input = s * 0.7071
+                let r1 = combA.comb(input + g * (a0 + b0 + c0 + d0), feedback: 0, damp: damp)
+                let r2 = combB.comb(input + g * (a0 - b0 + c0 - d0), feedback: 0, damp: damp)
+                let r3 = c.comb(input + g * (a0 + b0 - c0 - d0), feedback: 0, damp: damp)
+                let r4 = d.comb(input + g * (a0 - b0 - c0 + d0), feedback: 0, damp: damp)
+                wet = r1 - r2 + r3 - r4
+            } else {
+                wet = combA.comb(s, feedback: fb, damp: damp) + combB.comb(s, feedback: fb, damp: damp)
+            }
             wet = diffB.allpass(diffA.allpass(wet))
             lp += lpCoef * (wet - lp)
             buffer[i] = x + lp * wetGain
