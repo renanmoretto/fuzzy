@@ -17,7 +17,25 @@ A low-latency guitar effects app for macOS. Plug a USB audio interface into your
 
 ## Install
 
-Needs macOS 15 or later and Swift 6, from Xcode or `xcode-select --install`.
+Needs a Mac with Apple Silicon and macOS 15 or later. Allow microphone access on first launch so Fuzzy can hear your interface.
+
+### Terminal
+
+Open Terminal, paste this line and press Return. Run it again to update.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/renanmoretto/fuzzy/main/install.sh | bash
+```
+
+### Download
+
+1. Download `Fuzzy.zip` from the [latest release](https://github.com/renanmoretto/fuzzy/releases/latest) and open it.
+2. Drag Fuzzy into Applications.
+3. Open Fuzzy. macOS blocks it the first time, so go to System Settings → Privacy & Security and click **Open Anyway**.
+
+### Build from source
+
+Needs Swift 6, from Xcode or `xcode-select --install`.
 
 ```bash
 git clone https://github.com/renanmoretto/fuzzy.git
@@ -26,7 +44,7 @@ cd fuzzy
 open Fuzzy.app
 ```
 
-Allow microphone access on first launch so Fuzzy can hear your interface. macOS asks again after each rebuild.
+macOS asks for microphone access again after each rebuild.
 
 ## Play
 
